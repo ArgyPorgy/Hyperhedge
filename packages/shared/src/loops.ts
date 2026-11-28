@@ -49,6 +49,9 @@ export interface LoopRow {
   fillPx: number | null;
   fillSz: number | null;
   fillHash: string | null;
+  /** HyperCore oracle price (USD) the Hedger read in the callback, from its Snapshot event. */
+  oraclePx: number | null;
+  gas: { origin: number | null; reactive: number | null; callback: number | null };
   status: LoopStatus;
 }
 

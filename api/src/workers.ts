@@ -60,7 +60,7 @@ export class Workers {
     const mainnet = this.env.network === "mainnet";
     this.schedule("indexer", 10_000, () => this.refreshHedgers());
     this.schedule("prices", 15_000, () => this.samplePrice());
-    this.schedule("origins", 5_000, () => this.resolveOrigins());
+    this.schedule("receipts", 5_000, () => this.resolveReceipts());
     this.schedule("funds", 60_000, () => this.sampleFunds());
     this.schedule("alerts", 15_000, () => this.runAlerts());
     this.schedule("feed", 1_000, () => this.publishFeed());
@@ -378,44 +378,68 @@ export class Workers {
     );
   }
 
-  private async resolveOrigins(): Promise<void> {
+  /**
+   * Receipts for each loop's origin, reactive and callback transactions (last 48 h): block time for origins the
+   * indexer has no log for, and gas on every leg.
+   */
+  private async resolveReceipts(): Promise<void> {
     const p = this.env.ponderSchema;
     const a = this.env.apiSchema;
     const { cfg } = this.env;
-    const { rows } = await this.db.query<{ origin_tx: string; chain_id: number }>(
-      `SELECT DISTINCT l.origin_tx,
-         CASE WHEN l.kind = ${HedgeKind.HEARTBEAT} THEN $1::int ELSE $2::int END AS chain_id
-       FROM ${p}.loop l
-       LEFT JOIN ${p}.origin_log ol ON ol.tx_hash = l.origin_tx AND ol.log_index = l.origin_log_index
-       LEFT JOIN ${a}.origin_tx ot ON ot.tx_hash = l.origin_tx
-       WHERE l.origin_tx IS NOT NULL AND l.kind IS NOT NULL AND ol.tx_hash IS NULL
-         AND (ot.tx_hash IS NULL OR (ot.status = 'missing' AND ot.checked_ms < $3))
-       LIMIT 25`,
-      [cfg.reactiveChainId, cfg.originChainId, Date.now() - 5 * 60_000],
+    const since = Math.floor(Date.now() / 1000) - 48 * 3600;
+    const { rows } = await this.db.query<{ tx: string; chain_id: number }>(
+      `WITH legs AS (
+         SELECT l.origin_tx AS tx,
+           CASE WHEN l.kind = ${HedgeKind.HEARTBEAT} THEN $1::int ELSE $2::int END AS chain_id,
+           COALESCE(l.reactive_ts, l.callback_ts) AS ts
+         FROM ${p}.loop l WHERE l.origin_tx IS NOT NULL AND l.kind IS NOT NULL
+         UNION ALL
+         SELECT l.reactive_tx, $1::int, l.reactive_ts FROM ${p}.loop l WHERE l.reactive_tx IS NOT NULL
+         UNION ALL
+         SELECT l.callback_tx, l.callback_chain_id, l.callback_ts FROM ${p}.loop l
+         WHERE l.callback_tx IS NOT NULL AND l.callback_chain_id IS NOT NULL
+       )
+       SELECT DISTINCT legs.tx, legs.chain_id FROM legs
+       LEFT JOIN ${a}.tx_receipt t ON t.chain_id = legs.chain_id AND t.tx_hash = legs.tx
+       WHERE legs.ts >= $3 AND (t.tx_hash IS NULL OR (t.status = 'missing' AND t.checked_ms < $4))
+       LIMIT 30`,
+      [cfg.reactiveChainId, cfg.originChainId, since, Date.now() - 5 * 60_000],
     );
+    const clientFor = (chainId: number) =>
+      chainId === cfg.reactiveChainId
+        ? this.clients.reactive
+        : chainId === cfg.originChainId
+          ? this.clients.origin
+          : this.clients.dest;
     for (const r of rows) {
-      const client = r.chain_id === cfg.reactiveChainId ? this.clients.reactive : this.clients.origin;
-      let block: bigint | null = null;
-      let ts: number | null = null;
+      const client = clientFor(r.chain_id);
+      let found: { block: bigint; ts: number; gas: bigint; fee: bigint } | null = null;
       try {
-        const receipt = await client.getTransactionReceipt({ hash: r.origin_tx as Hex });
+        const receipt = await client.getTransactionReceipt({ hash: r.tx as Hex });
         const b = await client.getBlock({ blockNumber: receipt.blockNumber });
-        block = b.number;
-        ts = Number(b.timestamp);
+        found = {
+          block: b.number,
+          ts: Number(b.timestamp),
+          gas: receipt.gasUsed,
+          fee: receipt.gasUsed * receipt.effectiveGasPrice,
+        };
       } catch {
         // Not found (yet) on this RPC; retried after five minutes.
       }
       await this.db.query(
-        `INSERT INTO ${a}.origin_tx (chain_id, tx_hash, block, ts, status, checked_ms)
-         VALUES ($1, $2, $3, $4, $5, $6)
+        `INSERT INTO ${a}.tx_receipt (chain_id, tx_hash, block, ts, gas_used, fee_wei, status, checked_ms)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          ON CONFLICT (chain_id, tx_hash) DO UPDATE SET block = EXCLUDED.block, ts = EXCLUDED.ts,
-           status = EXCLUDED.status, checked_ms = EXCLUDED.checked_ms`,
+           gas_used = EXCLUDED.gas_used, fee_wei = EXCLUDED.fee_wei, status = EXCLUDED.status,
+           checked_ms = EXCLUDED.checked_ms`,
         [
           r.chain_id,
-          r.origin_tx,
-          block?.toString() ?? null,
-          ts,
-          block != null ? "ok" : "missing",
+          r.tx,
+          found?.block.toString() ?? null,
+          found?.ts ?? null,
+          found?.gas.toString() ?? null,
+          found?.fee.toString() ?? null,
+          found ? "ok" : "missing",
           Date.now(),
         ],
       );

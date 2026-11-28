@@ -185,7 +185,7 @@ async function seed(db: Db) {
     tx(32),
     T0 + 11,
   ]);
-  await q(`INSERT INTO ${API}.origin_tx VALUES (8453, $1, 900, $2, 'ok', 0)`, [tx(30), T0 + 8]);
+  await q(`INSERT INTO ${API}.tx_receipt VALUES (8453, $1, 900, $2, 152000, 0, 'ok', 0)`, [tx(30), T0 + 8]);
   await q(
     `INSERT INTO ${API}.block_seen VALUES (8453, 900, $1, 'bench'), (1597, 100, $2, 'bench'), (999, 500, $3, 'bench')`,
     [(T0 + 8) * 1000 + 300, (T0 + 10) * 1000 + 150, (T0 + 12) * 1000 + 600],

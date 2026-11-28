@@ -52,6 +52,10 @@ interface LoopSqlRow {
   fill_sz: number | null;
   fill_hash: string | null;
   order_status: string | null;
+  origin_gas: string | null;
+  reactive_gas: string | null;
+  callback_gas: string | null;
+  oracle_px6: string | null;
   sort_ts: number;
 }
 
@@ -70,6 +74,7 @@ SELECT l.id, l.strategy_id, l.seq, l.kind, l.target, l.sqrt_p, l.origin_chain_id
   l.cloid, l.is_buy, l.order_sz, l.order_px, l.expected_szi, l.oracle_target, l.clamped,
   l.reject_reason, l.noop_reason,
   COALESCE(ol.block, ot.block) AS origin_block, COALESCE(ol.ts, ot.ts) AS origin_ts,
+  ot.gas_used AS origin_gas, rt.gas_used AS reactive_gas, ct.gas_used AS callback_gas, snap.oracle_px6,
   bo.seen_ms AS origin_seen_ms, br.seen_ms AS reactive_seen_ms, bc.seen_ms AS callback_seen_ms,
   f.first_ms AS fill_time_ms, f.seen_ms AS fill_seen_ms, f.px AS fill_px, f.sz AS fill_sz, f.hash AS fill_hash,
   os.status AS order_status,
@@ -78,8 +83,15 @@ FROM ${p}.loop l
 LEFT JOIN ${p}.strategy s ON s.id = l.strategy_id
 LEFT JOIN ${p}.callback_post cp ON cp.reactive_tx = l.reactive_tx AND cp.callback_ix = l.reactive_callback_ix
 LEFT JOIN ${p}.origin_log ol ON ol.tx_hash = l.origin_tx AND ol.log_index = l.origin_log_index
-LEFT JOIN ${a}.origin_tx ot ON ot.tx_hash = l.origin_tx
+LEFT JOIN ${a}.tx_receipt ot ON ot.tx_hash = l.origin_tx
   AND ot.chain_id = CASE WHEN l.kind = ${HedgeKind.HEARTBEAT} THEN $1::int ELSE $2::int END
+LEFT JOIN ${a}.tx_receipt rt ON rt.chain_id = $1::int AND rt.tx_hash = l.reactive_tx
+LEFT JOIN ${a}.tx_receipt ct ON ct.chain_id = COALESCE(l.callback_chain_id, cp.dest_chain_id)
+  AND ct.tx_hash = COALESCE(l.callback_tx, cp.dest_tx)
+LEFT JOIN LATERAL (
+  SELECT sn.oracle_px6 FROM ${p}.snapshot sn
+  WHERE sn.tx_hash = COALESCE(l.callback_tx, cp.dest_tx) AND sn.strategy_id = l.strategy_id LIMIT 1
+) snap ON TRUE
 LEFT JOIN ${a}.block_seen bo ON bo.block = COALESCE(ol.block, ot.block)
   AND bo.chain_id = CASE WHEN l.kind = ${HedgeKind.HEARTBEAT} THEN $1::int ELSE $2::int END
 LEFT JOIN ${a}.block_seen br ON br.chain_id = $1::int AND br.block = l.reactive_block
@@ -135,6 +147,8 @@ export function toApiLoop(r: LoopSqlRow, env: Env, nowMs: number): ApiLoop {
     fillPx: r.fill_px,
     fillSz: r.fill_sz,
     fillHash: r.fill_hash,
+    oraclePx: r.oracle_px6 == null ? null : Number(r.oracle_px6) / 1e6,
+    gas: { origin: num(r.origin_gas), reactive: num(r.reactive_gas), callback: num(r.callback_gas) },
   };
   const status = loopStatus({ ...base, nowMs });
   return { ...base, status, legs: legTimes(base) };

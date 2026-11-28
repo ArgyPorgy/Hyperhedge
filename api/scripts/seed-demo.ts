@@ -202,11 +202,23 @@ class Sim {
     const originBlock =
       kind === HedgeKind.HEARTBEAT ? this.block("reactive", legs.origin) : this.block("origin", legs.origin);
     const reactiveBlock = this.block("reactive", legs.reactive);
-    await insert(this.db, `${API}.origin_tx`, {
+    await insert(this.db, `${API}.tx_receipt`, {
       chain_id: h.originChain,
       tx_hash: originTx,
       block: originBlock,
       ts: Math.floor(legs.origin / 1000),
+      gas_used: kind === HedgeKind.HEARTBEAT ? null : Math.round(between(118_000, 186_000)),
+      fee_wei: null,
+      status: "ok",
+      checked_ms: legs.reactive,
+    });
+    await insert(this.db, `${API}.tx_receipt`, {
+      chain_id: CHAIN.reactive,
+      tx_hash: h.reactiveTx,
+      block: reactiveBlock,
+      ts: Math.floor(legs.reactive / 1000),
+      gas_used: Math.round(between(96_000, 214_000)),
+      fee_wei: null,
       status: "ok",
       checked_ms: legs.reactive,
     });
@@ -283,6 +295,16 @@ class Sim {
       posted_block: this.block("reactive", h.legs.callback + 900),
       posted_ts: Math.floor((h.legs.callback + 900) / 1000),
     });
+    await insert(this.db, `${API}.tx_receipt`, {
+      chain_id: CHAIN.dest,
+      tx_hash: h.callbackTx,
+      block: cb,
+      ts: Math.floor(h.legs.callback / 1000),
+      gas_used: Math.round(outcome === "order" ? between(181_000, 236_000) : between(96_000, 142_000)),
+      fee_wei: null,
+      status: "ok",
+      checked_ms: h.legs.callback,
+    });
     if (h.observed) {
       await insert(this.db, `${API}.block_seen`, {
         chain_id: CHAIN.dest,
@@ -301,7 +323,7 @@ class Sim {
         checked_ms: h.legs.callback + 70_000,
       });
     }
-    if (outcome !== "order") await this.snapshot(h.legs.callback + 400, h.px);
+    await this.snapshot(h.legs.callback, h.px, h.callbackTx);
   }
 
   /** HyperCore leg: the IOC order filled, in one or two parts. */
@@ -335,7 +357,6 @@ class Sim {
     }
     this.hedged = h.target;
     this.lastHedgeMs = h.legs.origin;
-    await this.snapshot(h.legs.fill + 400, h.px);
   }
 
   async loop(
@@ -351,19 +372,19 @@ class Sim {
     return h;
   }
 
-  async snapshot(ms: number, px: number) {
+  async snapshot(ms: number, px: number, txHash: string) {
     const szi = -(this.hedged / LOT);
     const av = this.spec.marginUsd + between(-0.8, 1.4);
     await insert(this.db, `${PONDER}.snapshot`, {
       id: `snap-${hash()}`,
       strategy_id: this.id,
-      tx_hash: hash(),
+      tx_hash: txHash,
       block: this.block("dest", ms),
       ts: Math.floor(ms / 1000),
       szi,
       account_value: BigInt(Math.round(av * 1e6)),
       ntl_pos: BigInt(Math.round((Number(this.hedged) / 1e8) * px * 1e6)),
-      oracle_px6: BigInt(Math.round(px * 1e6)),
+      oracle_px6: BigInt(Math.round(px * (1 + between(-0.0012, 0.0012)) * 1e6)),
     });
   }
 }

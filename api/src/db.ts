@@ -94,11 +94,14 @@ CREATE TABLE IF NOT EXISTS ${s}.price (
   PRIMARY KEY (pool, time_ms)
 );
 
-CREATE TABLE IF NOT EXISTS ${s}.origin_tx (
+-- Receipts for loop transactions on every leg: origin block time when the indexer has no origin log, and gas.
+CREATE TABLE IF NOT EXISTS ${s}.tx_receipt (
   chain_id integer NOT NULL,
   tx_hash text NOT NULL,
   block numeric,
   ts integer,
+  gas_used bigint,
+  fee_wei numeric,
   status text NOT NULL,
   checked_ms bigint NOT NULL,
   PRIMARY KEY (chain_id, tx_hash)
