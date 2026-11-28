@@ -47,7 +47,8 @@ contract MirrorHedgerFactory is IHedgerDeployer, ReentrancyGuard {
     function create(Bind calldata b, HedgerParams calldata p) external payable nonReentrant returns (address hedger) {
         if (b.owner != msg.sender) revert NotOwner();
         if (p.maxLevX100 < 100 || p.maxLevX100 > 500 || p.maxSlipBps == 0 || p.maxSlipBps > 300 || p.divergenceBps < 10
-                || p.maxOrdersPerHour == 0 || p.maxOrdersPerHour > 120) revert BadParams();
+                || p.maxOrdersPerHour == 0 || p.maxOrdersPerHour > 120 || p.inflightTtl < 5 || p.inflightTtl > 120
+        ) revert BadParams();
         bytes32 id = StrategyIdLib.compute(b);
         if (hedgerOf[id] != address(0)) revert AlreadyCreated();
         uint64 index = ++hedgerCount;
@@ -64,6 +65,7 @@ contract MirrorHedgerFactory is IHedgerDeployer, ReentrancyGuard {
             capSlipBps: p.maxSlipBps,
             divergenceBps: p.divergenceBps,
             maxOrdersPerHour: p.maxOrdersPerHour,
+            inflightTtl: p.inflightTtl,
             usdc: address(0),
             coreDepositWallet: address(0),
             maxMarginUsdc: simEquity6,

@@ -64,8 +64,6 @@ abstract contract HedgerBase is AbstractCallback, ReentrancyGuard, IHedgerCallba
         int256 signedSz;
     }
 
-    /// @notice How long a sent order is assumed pending while the position precompile has not moved.
-    uint256 public constant INFLIGHT_TTL = 10;
     uint64 internal constant OWNER_NONCE_FLAG = uint64(1) << 63;
 
     bytes32 public immutable strategyId;
@@ -80,6 +78,8 @@ abstract contract HedgerBase is AbstractCallback, ReentrancyGuard, IHedgerCallba
     uint16 public immutable capSlipBps;
     uint16 public immutable divergenceBps;
     uint16 public immutable maxOrdersPerHour;
+    /// @notice Seconds a sent order is assumed pending while the position precompile has not moved.
+    uint16 public immutable inflightTtl;
 
     uint64 public lastSeq;
     Mode public reactiveMode;
@@ -140,6 +140,7 @@ abstract contract HedgerBase is AbstractCallback, ReentrancyGuard, IHedgerCallba
         capSlipBps = cfg.capSlipBps;
         divergenceBps = cfg.divergenceBps;
         maxOrdersPerHour = cfg.maxOrdersPerHour;
+        inflightTtl = cfg.inflightTtl;
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -407,7 +408,7 @@ abstract contract HedgerBase is AbstractCallback, ReentrancyGuard, IHedgerCallba
     }
 
     function _isPending(Inflight memory f, int64 szi) internal view returns (bool) {
-        return f.sentAt != 0 && block.timestamp <= uint256(f.sentAt) + INFLIGHT_TTL && szi == f.sziAtSend;
+        return f.sentAt != 0 && block.timestamp <= uint256(f.sentAt) + inflightTtl && szi == f.sziAtSend;
     }
 
     // ------------------------------------------------------------------------------------------------

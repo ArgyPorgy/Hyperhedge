@@ -121,7 +121,7 @@ contract FullLoopTest is HarnessBase {
                 factory.create(
                     Bind({ originChainId: block.chainid, vault: address(vault), tokenId: tokenId, owner: user }),
                     0,
-                    HedgerParams({ maxLevX100: 300, maxSlipBps: 50, divergenceBps: 75, maxOrdersPerHour: 60 })
+                    HedgerParams({ maxLevX100: 300, maxSlipBps: 50, divergenceBps: 75, maxOrdersPerHour: 60, inflightTtl: 10 })
                 )
             )
         );

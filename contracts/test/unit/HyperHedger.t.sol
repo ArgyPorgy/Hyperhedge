@@ -47,7 +47,7 @@ contract HyperHedgerTest is HarnessBase {
         usdc = new MockERC20("USD Coin", "USDC", 6);
         wallet = new MockCoreDepositWallet(usdc);
         factory = new HedgerFactory(address(proxy), rvm, address(usdc), address(wallet), ETH_PERP, keccak256("ETH"), 50e6);
-        hedger = _create(owner, 1, HedgerParams({ maxLevX100: 300, maxSlipBps: 50, divergenceBps: 75, maxOrdersPerHour: 60 }));
+        hedger = _create(owner, 1, HedgerParams({ maxLevX100: 300, maxSlipBps: 50, divergenceBps: 75, maxOrdersPerHour: 60, inflightTtl: 10 }));
         id = hedger.strategyId();
         _fundCoreAccount(address(hedger), 50e6);
         vm.deal(address(hedger), 1 ether);
@@ -161,25 +161,29 @@ contract HyperHedgerTest is HarnessBase {
     function test_factory_onlyOwnerCanCreateTheirHedger() public {
         Bind memory b = Bind({ originChainId: 8453, vault: vaultAddr, tokenId: 2, owner: owner });
         vm.expectRevert(HedgerFactory.NotOwner.selector);
-        factory.create(b, 0, HedgerParams(300, 50, 75, 60));
+        factory.create(b, 0, HedgerParams(300, 50, 75, 60, 10));
     }
 
     function test_factory_rejectsDuplicateAndBadParams() public {
         Bind memory b = Bind({ originChainId: 8453, vault: vaultAddr, tokenId: 1, owner: owner });
         vm.startPrank(owner);
         vm.expectRevert(HedgerFactory.AlreadyCreated.selector);
-        factory.create(b, 0, HedgerParams(300, 50, 75, 60));
+        factory.create(b, 0, HedgerParams(300, 50, 75, 60, 10));
         b.tokenId = 3;
         vm.expectRevert(HedgerFactory.BadParams.selector);
-        factory.create(b, 0, HedgerParams(600, 50, 75, 60));
+        factory.create(b, 0, HedgerParams(600, 50, 75, 60, 10));
         vm.expectRevert(HedgerFactory.BadParams.selector);
-        factory.create(b, 0, HedgerParams(300, 1, 75, 60));
+        factory.create(b, 0, HedgerParams(300, 1, 75, 60, 10));
         vm.expectRevert(HedgerFactory.BadParams.selector);
-        factory.create(b, 0, HedgerParams(300, 50, 5, 60));
+        factory.create(b, 0, HedgerParams(300, 50, 5, 60, 10));
         vm.expectRevert(HedgerFactory.BadParams.selector);
-        factory.create(b, 0, HedgerParams(300, 50, 75, 0));
+        factory.create(b, 0, HedgerParams(300, 50, 75, 0, 10));
+        vm.expectRevert(HedgerFactory.BadParams.selector);
+        factory.create(b, 0, HedgerParams(300, 50, 75, 60, 4));
+        vm.expectRevert(HedgerFactory.BadParams.selector);
+        factory.create(b, 0, HedgerParams(300, 50, 75, 60, 121));
         vm.expectRevert(HedgerFactory.MarginCap.selector);
-        factory.create(b, 51e6, HedgerParams(300, 50, 75, 60));
+        factory.create(b, 51e6, HedgerParams(300, 50, 75, 60, 10));
         vm.stopPrank();
     }
 
@@ -189,7 +193,7 @@ contract HyperHedgerTest is HarnessBase {
         vm.deal(owner, 1 ether);
         vm.startPrank(owner);
         usdc.approve(address(factory), 20e6);
-        address h = factory.create{ value: 0.5 ether }(b, 20e6, HedgerParams(300, 50, 75, 60));
+        address h = factory.create{ value: 0.5 ether }(b, 20e6, HedgerParams(300, 50, 75, 60, 10));
         vm.stopPrank();
         assertEq(h.balance, 0.5 ether);
         assertEq(PrecompileLib.spotBalance(h, 0).total, 20e8);
@@ -312,7 +316,7 @@ contract HyperHedgerTest is HarnessBase {
         assertTrue(_apply(t));
         (bool sent,,,,) = _findOrder(vm.getRecordedLogs());
         assertFalse(sent, "still within TTL");
-        vm.warp(block.timestamp + 11);
+        vm.warp(block.timestamp + hedger.inflightTtl() + 1);
         vm.recordLogs();
         assertTrue(_apply(t));
         (sent,,,,) = _findOrder(vm.getRecordedLogs());
@@ -370,7 +374,7 @@ contract HyperHedgerTest is HarnessBase {
     }
 
     function test_rateLimitCapsOrdersButNotCloses() public {
-        HyperHedger h2 = _create(owner, 77, HedgerParams(300, 50, 75, 2));
+        HyperHedger h2 = _create(owner, 77, HedgerParams(300, 50, 75, 2, 10));
         _fundCoreAccount(address(h2), 50e6);
         bytes32 id2 = h2.strategyId();
         uint64 s;

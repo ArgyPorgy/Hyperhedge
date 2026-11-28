@@ -26,6 +26,8 @@ contract HedgerFactory is IHedgerDeployer, ReentrancyGuard {
     uint16 public constant MIN_DIVERGENCE_BPS = 10;
     uint16 public constant MAX_DIVERGENCE_BPS = 500;
     uint16 public constant MAX_ORDERS_PER_HOUR = 120;
+    uint16 public constant MIN_INFLIGHT_TTL = 5;
+    uint16 public constant MAX_INFLIGHT_TTL = 120;
 
     address public immutable override callbackProxy;
     address public immutable override reactive;
@@ -111,6 +113,7 @@ contract HedgerFactory is IHedgerDeployer, ReentrancyGuard {
             capSlipBps: p.maxSlipBps,
             divergenceBps: p.divergenceBps,
             maxOrdersPerHour: p.maxOrdersPerHour,
+            inflightTtl: p.inflightTtl,
             usdc: address(usdc),
             coreDepositWallet: coreDepositWallet,
             maxMarginUsdc: maxMarginUsdc,
@@ -152,7 +155,8 @@ contract HedgerFactory is IHedgerDeployer, ReentrancyGuard {
             p.maxLevX100 < MIN_LEV_X100 || p.maxLevX100 > MAX_LEV_X100 || p.maxSlipBps < MIN_SLIP_BPS
                 || p.maxSlipBps > MAX_SLIP_BPS || p.divergenceBps < MIN_DIVERGENCE_BPS
                 || p.divergenceBps > MAX_DIVERGENCE_BPS || p.maxOrdersPerHour == 0
-                || p.maxOrdersPerHour > MAX_ORDERS_PER_HOUR
+                || p.maxOrdersPerHour > MAX_ORDERS_PER_HOUR || p.inflightTtl < MIN_INFLIGHT_TTL
+                || p.inflightTtl > MAX_INFLIGHT_TTL
         ) revert BadParams();
     }
 }

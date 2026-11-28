@@ -9,6 +9,8 @@ struct HedgerParams {
     uint16 maxSlipBps;
     uint16 divergenceBps;
     uint16 maxOrdersPerHour;
+    /// Seconds a sent order is assumed pending while the position precompile is unchanged.
+    uint16 inflightTtl;
 }
 
 /// @notice Everything a Hedger reads from its factory during construction.
@@ -27,6 +29,7 @@ struct HedgerConfig {
     uint16 capSlipBps;
     uint16 divergenceBps;
     uint16 maxOrdersPerHour;
+    uint16 inflightTtl;
     address usdc;
     address coreDepositWallet;
     uint64 maxMarginUsdc;
