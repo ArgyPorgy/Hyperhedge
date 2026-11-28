@@ -30,7 +30,6 @@ const CHAIN = { origin: 8453, reactive: 1597, dest: 999 } as const;
 const BLOCK_S = { origin: 2, reactive: 0.78, dest: 1 } as const;
 const POOL = "0xd0b53d9277642d899df5c87a3966a349a798f224";
 const VAULT = addr("vault");
-const REACTIVE = addr("reactive");
 const OWNER = addr("owner");
 const LOT = 10_000n; // ETH lot in 1e8 units (szDecimals 4)
 
