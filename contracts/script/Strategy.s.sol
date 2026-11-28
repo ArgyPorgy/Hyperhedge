@@ -9,7 +9,6 @@ import { HedgerFactory } from "../src/hyperevm/HedgerFactory.sol";
 import { HyperHedger } from "../src/hyperevm/HyperHedger.sol";
 import { HedgerParams } from "../src/interfaces/IHedgeEngine.sol";
 import { INonfungiblePositionManager, IUniswapV3Pool } from "../src/interfaces/IUniswapV3.sol";
-import { CoreReader } from "../src/lib/CoreReader.sol";
 import { Bind, HedgeParams, StrategyIdLib } from "../src/lib/HedgeTypes.sol";
 import { Addresses } from "./Addresses.sol";
 import { DeployBase } from "./Deploy.s.sol";
@@ -57,7 +56,7 @@ contract MintPosition is DeployBase {
 contract CreateHedger is DeployBase {
     function run() external returns (address hedger) {
         require(block.chainid == Addresses.HYPEREVM, "not HyperEVM");
-        HedgerFactory factory = HedgerFactory(_read("hedgerFactory"));
+        HedgerFactory factory = HedgerFactory(payable(_read("hedgerFactory")));
         address me = vm.addr(_key());
         Bind memory b = Bind({
             originChainId: Addresses.BASE,
@@ -81,19 +80,7 @@ contract CreateHedger is DeployBase {
         vm.stopBroadcast();
         console2.log("strategyId", vm.toString(id));
         console2.log("hedger", hedger);
-        console2.log("next: wait one HyperEVM block, then run CheckCoreAccount");
-    }
-}
-
-/// @notice HyperEVM: CoreWriter actions from a missing HyperCore account are rejected; register only once this is true.
-contract CheckCoreAccount is DeployBase {
-    function run() external view {
-        require(block.chainid == Addresses.HYPEREVM, "not HyperEVM");
-        address hedger = vm.envAddress("HEDGER");
-        (bool ok, bool exists) = CoreReader.coreUserExists(hedger);
-        require(ok, "precompile");
-        console2.log("coreUserExists", exists);
-        require(exists, "HyperCore account not created yet");
+        console2.log("next: wait one HyperEVM block; register once coreUserExists(hedger) is true");
     }
 }
 

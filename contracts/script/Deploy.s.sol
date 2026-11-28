@@ -57,34 +57,27 @@ contract DeployReactive is DeployBase {
     }
 }
 
-/// @notice Step 2, HyperEVM: HedgerFactory bound to the HyperEVM callback proxy and the reactive contract.
-/// @dev Every Hedger pins `callbackSender` immutably: a wrong reactive address means redeploying. The script refuses to
-///      run unless the proxy and reactive addresses are exactly what the deployment record says.
-contract DeployHedgerFactory is DeployBase {
-    function run() external returns (HedgerFactory factory) {
+/// @notice Step 2, HyperEVM: verify and record the HedgerFactory deployed with `forge create` (see deploy-mainnet.sh).
+/// @dev The factory constructor reads the perpAssetInfo precompile, which exists only on HyperEVM nodes, so it cannot run
+///      in forge script's local simulation. This script checks the deployed factory before anything depends on it:
+///      every Hedger pins `callbackSender` immutably, so a wrong reactive address means redeploying.
+contract VerifyHedgerFactory is DeployBase {
+    function run() external {
         require(block.chainid == Addresses.HYPEREVM, "not HyperEVM");
+        HedgerFactory factory = HedgerFactory(payable(vm.envAddress("HEDGER_FACTORY")));
         address reactive = _read("reactive");
         require(reactive != address(0), "deploy HedgeReactive first");
-        require(Addresses.HYPEREVM_CALLBACK_PROXY.code.length > 0, "callback proxy missing");
-        require(Addresses.HYPEREVM_USDC.code.length > 0 && Addresses.HYPEREVM_CORE_DEPOSIT_WALLET.code.length > 0, "usdc");
-        vm.startBroadcast(_key());
-        factory = new HedgerFactory(
-            Addresses.HYPEREVM_CALLBACK_PROXY,
-            reactive,
-            Addresses.HYPEREVM_USDC,
-            Addresses.HYPEREVM_CORE_DEPOSIT_WALLET,
-            Addresses.ETH_PERP,
-            keccak256("ETH"),
-            Addresses.MAX_MARGIN_USDC
-        );
-        vm.stopBroadcast();
+        require(address(factory).code.length > 0, "factory not deployed");
         require(factory.callbackProxy() == Addresses.HYPEREVM_CALLBACK_PROXY, "proxy");
         require(factory.reactive() == reactive, "callback sender");
-        require(factory.szDecimals() == 4 && factory.asset() == 1, "ETH perp");
+        require(address(factory.usdc()) == Addresses.HYPEREVM_USDC, "usdc");
+        require(factory.coreDepositWallet() == Addresses.HYPEREVM_CORE_DEPOSIT_WALLET, "core deposit wallet");
+        require(factory.asset() == Addresses.ETH_PERP && factory.szDecimals() == 4, "ETH perp");
+        require(factory.maxMarginUsdc() == Addresses.MAX_MARGIN_USDC, "margin cap");
         require(factory.INIT_CODE_HASH() == keccak256(type(HyperHedger).creationCode), "init code hash");
         _write("hedgerFactory", address(factory));
         _writeBytes32("hedgerInitCodeHash", factory.INIT_CODE_HASH());
-        console2.log("HedgerFactory", address(factory));
+        console2.log("HedgerFactory verified", address(factory));
     }
 }
 

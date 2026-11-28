@@ -4,6 +4,7 @@ contracts/cache/
 contracts/broadcast/*/31337/
 contracts/broadcast/**/dry-run/
 contracts/deployments/local*.json
+contracts/deployments/dryrun*.json
 
 # Node
 node_modules/
