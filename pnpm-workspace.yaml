@@ -1,0 +1,16 @@
+packages:
+  - packages/*
+  - indexer
+  - api
+  - web
+  - bench
+
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+  - "@tailwindcss/oxide"
+  - unrs-resolver
+  - bufferutil
+  - utf-8-validate
+  - keccak
+  - secp256k1
