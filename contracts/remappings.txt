@@ -1,0 +1,5 @@
+forge-std/=lib/forge-std/src/
+@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/
+@reactive/src/=lib/reactive-lib-omni/src/
+@hyper-evm-lib/=lib/hyper-evm-lib/
+@uniswap/v4-core/=lib/v4-core/

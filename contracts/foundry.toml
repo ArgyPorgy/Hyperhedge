@@ -1,0 +1,52 @@
+[profile.default]
+src = "src"
+test = "test"
+script = "script"
+out = "out"
+libs = ["lib"]
+solc = "0.8.30"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 2000
+bytecode_hash = "none"
+cbor_metadata = false
+gas_reports = ["HedgeReactive", "HyperHedger", "HedgerFactory", "StrategyVault"]
+fs_permissions = [
+  { access = "read", path = "./test/vectors" },
+  { access = "read", path = "./out" },
+  { access = "read-write", path = "./deployments" },
+]
+ignored_warnings_from = ["lib/"]
+
+[profile.default.fuzz]
+runs = 1000
+seed = "0x5eed"
+
+[profile.default.invariant]
+runs = 256
+depth = 50
+fail_on_revert = false
+
+# Release profile used before deployment: spec requires 10k invariant runs at depth 50.
+[profile.ci.fuzz]
+runs = 10000
+
+[profile.ci.invariant]
+runs = 10000
+depth = 50
+
+[rpc_endpoints]
+base = "${BASE_RPC_URL}"
+base_sepolia = "${BASE_SEPOLIA_RPC_URL}"
+unichain = "${UNICHAIN_RPC_URL}"
+hyperevm = "${HYPEREVM_RPC_URL}"
+reactive = "${REACTIVE_RPC_URL}"
+lasna = "${LASNA_RPC_URL}"
+
+[fmt]
+line_length = 120
+tab_width = 4
+bracket_spacing = true
+int_types = "long"
+number_underscore = "thousands"
+sort_imports = true

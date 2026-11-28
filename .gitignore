@@ -1,0 +1,41 @@
+# Foundry
+contracts/out/
+contracts/cache/
+contracts/broadcast/*/31337/
+contracts/broadcast/**/dry-run/
+contracts/deployments/local*.json
+
+# Node
+node_modules/
+.pnpm-store/
+dist/
+.turbo/
+*.tsbuildinfo
+
+# Next.js
+web/.next/
+web/out/
+web/next-env.d.ts
+web/test-results/
+web/playwright-report/
+
+# Ponder
+indexer/.ponder/
+indexer/generated/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Env and secrets
+.env
+.env.*
+!.env.example
+*.key
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+*.log
