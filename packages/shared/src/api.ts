@@ -4,6 +4,8 @@ import type { ApiLoop, LegStats, LoopStatus } from "./loops";
 
 export interface ApiConfig {
   network: "mainnet" | "mirror";
+  /** Served from the seeded demo dataset (api/scripts/seed-demo.ts): nothing in it is on-chain. */
+  demo: boolean;
   originChainId: number;
   reactiveChainId: number;
   destChainId: number;
@@ -69,12 +71,24 @@ export interface ApiStrategy {
   delta: {
     sqrtP: string | null;
     priceUsd: number | null;
+    /** ETH held by the LP position. */
     lpEth: number | null;
+    /** LP position value in USD. */
+    lpUsd: number | null;
     targetEth: number | null;
+    /** Size of the short. */
     hedgeEth: number | null;
+    /** lpEth - hedgeEth: the strategy's remaining ETH exposure. */
+    netEth: number | null;
+    /** hedgeEth - targetEth: positive when over-hedged. */
     driftEth: number | null;
     bandEth: number | null;
     inRange: boolean | null;
+    /** Pool prices at which the next rehedge becomes due (null when none). */
+    triggerLowUsd: number | null;
+    triggerHighUsd: number | null;
+    rangeLowUsd: number;
+    rangeHighUsd: number;
   };
   fees: { amount0: string; amount1: string; protocol0: string; protocol1: string };
   funding24h: number | null;
@@ -165,6 +179,18 @@ export interface ApiOverview {
   strategies: { active: number; paused: number; closed: number; total: number };
   hedgedEth: number;
   hedgedUsd: number | null;
+  /** Sum of lpEth - hedgeEth over live strategies. */
+  netDeltaEth: number;
+  /** LP value plus hedge account equity over live strategies. */
+  equityUsd: number | null;
+  pnl24h: {
+    /** LP fees collected in the window, valued at the current price. */
+    feesUsd: number | null;
+    hedgeRealizedUsd: number;
+    hedgeUnrealizedUsd: number;
+    tradingFeesUsd: number;
+    fundingUsd: number;
+  };
   priceUsd: number | null;
   loops24h: number;
   latency24h: { p50: number | null; p95: number | null; n: number };
@@ -182,6 +208,17 @@ export interface ApiActivity {
   txHash: string;
   ts: number;
   detail: Record<string, unknown> | null;
+}
+
+export interface ApiMarket {
+  pool: string;
+  priceUsd: number | null;
+  tick: number | null;
+  oraclePx: number | null;
+  markPx: number | null;
+  fundingRate: number | null;
+  /** Sampled pool price, oldest first. */
+  series: { t: number; px: number }[];
 }
 
 export interface Page<T> {

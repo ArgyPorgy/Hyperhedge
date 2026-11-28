@@ -15,7 +15,13 @@ const bus = createBus(env.redisUrl);
 const app = createApp({ db, env, bus });
 
 const workers = env.workers
-  ? new Workers(db, env, bus, createClients(env), env.hlApiUrl ? new HyperliquidInfo(env.hlApiUrl) : null)
+  ? new Workers(
+      db,
+      env,
+      bus,
+      createClients(env),
+      env.hlApiUrl && !env.demo ? new HyperliquidInfo(env.hlApiUrl) : null,
+    )
   : null;
 workers?.start();
 

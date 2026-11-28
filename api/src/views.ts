@@ -4,6 +4,7 @@ import {
   type ApiHealth,
   type ApiLoop,
   type ApiLoopStats,
+  type ApiMarket,
   type ApiOverview,
   type ApiSeries,
   deploymentState,
@@ -231,6 +232,9 @@ export async function overview(db: Db, env: Env, nowMs = Date.now()): Promise<Ap
     strategies: { active: 0, paused: 0, closed: 0, total: 0 },
     hedgedEth: 0,
     hedgedUsd: null,
+    netDeltaEth: 0,
+    equityUsd: null,
+    pnl24h: { feesUsd: null, hedgeRealizedUsd: 0, hedgeUnrealizedUsd: 0, tradingFeesUsd: 0, fundingUsd: 0 },
     priceUsd: null,
     loops24h: 0,
     latency24h: { p50: null, p95: null, n: 0 },
@@ -248,14 +252,26 @@ export async function overview(db: Db, env: Env, nowMs = Date.now()): Promise<Ap
   if (!indexer.ready) return base;
 
   const strategies = await queryStrategies(db, env, {}, { nowMs });
+  let equity = 0;
+  let equityKnown = false;
   for (const s of strategies) {
     base.strategies.total++;
     if (s.status === "active") base.strategies.active++;
     else if (s.status === "paused") base.strategies.paused++;
     else base.strategies.closed++;
-    if (s.status !== "withdrawn") base.hedgedEth += s.delta.hedgeEth ?? 0;
+    if (s.status === "withdrawn") continue;
+    base.hedgedEth += s.delta.hedgeEth ?? 0;
+    base.netDeltaEth += s.delta.netEth ?? 0;
+    const margin =
+      s.account?.accountValue ?? (s.snapshot.accountValue ? Number(s.snapshot.accountValue) / 1e6 : null);
+    if (s.delta.lpUsd != null || margin != null) {
+      equityKnown = true;
+      equity += (s.delta.lpUsd ?? 0) + (margin ?? 0);
+    }
   }
   base.hedgedUsd = base.priceUsd != null ? base.hedgedEth * base.priceUsd : null;
+  base.equityUsd = equityKnown ? equity : null;
+  base.pnl24h = await pnl24h(db, env, nowMs, base.priceUsd);
   const day = await queryLoops(db, env, { sinceTs: Math.floor(nowMs / 1000) - 86_400, limit: 5_000 }, nowMs);
   base.loops24h = day.items.length;
   const totals = day.items
@@ -265,6 +281,73 @@ export async function overview(db: Db, env: Env, nowMs = Date.now()): Promise<Ap
   base.latency24h = { p50: percentile(totals, 50), p95: percentile(totals, 95), n: totals.length };
   base.lastLoop = day.items[0] ?? (await queryLoops(db, env, { limit: 1 }, nowMs)).items[0] ?? null;
   return base;
+}
+
+async function pnl24h(
+  db: Db,
+  env: Env,
+  nowMs: number,
+  priceUsd: number | null,
+): Promise<ApiOverview["pnl24h"]> {
+  const a = env.apiSchema;
+  const p = env.ponderSchema;
+  const since = nowMs - 86_400_000;
+  const { rows } = await db.query<{ realized: number | null; trading: number | null }>(
+    `SELECT SUM(closed_pnl) AS realized, SUM(fee) AS trading FROM ${a}.fill WHERE time_ms >= $1 AND source <> 'mirror'`,
+    [since],
+  );
+  const { rows: u } = await db.query<{ upnl: number | null }>(
+    `SELECT SUM(unrealized_pnl) AS upnl FROM ${a}.account`,
+  );
+  const { rows: f } = await db.query<{ usdc: number | null }>(
+    `SELECT SUM(usdc) AS usdc FROM ${a}.funding WHERE time_ms >= $1`,
+    [since],
+  );
+  const { rows: c } = await db.query<{ a0: string | null; a1: string | null }>(
+    `SELECT SUM((detail->>'amount0')::numeric - (detail->>'fee0')::numeric)::text AS a0,
+            SUM((detail->>'amount1')::numeric - (detail->>'fee1')::numeric)::text AS a1
+     FROM ${p}.activity WHERE action = 'collect' AND ts >= $1`,
+    [Math.floor(since / 1000)],
+  );
+  const a0 = c[0]?.a0 != null ? Number(c[0].a0) / 1e18 : 0;
+  const a1 = c[0]?.a1 != null ? Number(c[0].a1) / 1e6 : 0;
+  return {
+    feesUsd: priceUsd != null ? a1 + a0 * priceUsd : null,
+    hedgeRealizedUsd: rows[0]?.realized ?? 0,
+    hedgeUnrealizedUsd: u[0]?.upnl ?? 0,
+    // Hyperliquid reports fees paid as positive and rebates as negative.
+    tradingFeesUsd: -(rows[0]?.trading ?? 0),
+    fundingUsd: f[0]?.usdc ?? 0,
+  };
+}
+
+export async function market(db: Db, env: Env, nowMs = Date.now()): Promise<ApiMarket> {
+  const pool = env.cfg.pool.toLowerCase();
+  const { rows } = await db.query<{
+    t: string;
+    sqrt_p: string;
+    tick: number;
+    oracle_px: number | null;
+    mark_px: number | null;
+    funding_rate: number | null;
+  }>(
+    `SELECT time_ms::text AS t, sqrt_p::text, tick, oracle_px, mark_px, funding_rate FROM ${env.apiSchema}.price
+     WHERE pool = $1 AND time_ms >= $2 ORDER BY time_ms`,
+    [pool, nowMs - 86_400_000],
+  );
+  const last = rows.at(-1);
+  return {
+    pool: env.cfg.pool,
+    priceUsd: last ? priceFromSqrt(BigInt(last.sqrt_p)) : null,
+    tick: last?.tick ?? null,
+    oraclePx: last?.oracle_px ?? null,
+    markPx: last?.mark_px ?? null,
+    fundingRate: last?.funding_rate ?? null,
+    series: thin(
+      rows.map((r) => ({ t: Number(r.t), px: priceFromSqrt(BigInt(r.sqrt_p)) })),
+      720,
+    ),
+  };
 }
 
 export async function loopStats(

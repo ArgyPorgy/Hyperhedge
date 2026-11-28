@@ -82,6 +82,7 @@ export class Workers {
   }
 
   private schedule(name: string, intervalMs: number, fn: () => Promise<void>): void {
+    if (this.env.workerSet && !this.env.workerSet.has(name) && name !== "indexer") return;
     let running = false;
     const needsIndexer = name !== "prices" && name !== "funds";
     const tick = async () => {

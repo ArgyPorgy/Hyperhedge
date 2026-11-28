@@ -341,6 +341,13 @@ describe.skipIf(!online)("api against Postgres", () => {
     expect(s?.delta.hedgeEth).toBeCloseTo(0.0204, 10);
     expect(s?.delta.priceUsd).toBeCloseTo(1650, 2);
     expect(s?.delta.inRange).toBe(true);
+    expect(s?.delta.netEth).toBeCloseTo((s?.delta.lpEth ?? 0) - 0.0204, 10);
+    expect(s?.delta.lpUsd).toBeGreaterThan(0);
+    expect(s?.delta.rangeLowUsd).toBeLessThan(1500.5);
+    expect(s?.delta.rangeHighUsd).toBeGreaterThan(1799.5);
+    // Before HedgeReactive reports its bounds, they come from the same trigger math around the current price.
+    expect(s?.delta.triggerLowUsd).toBeLessThan(1650);
+    expect(s?.delta.triggerHighUsd).toBeGreaterThan(1650);
     expect(s?.lastLoop).toMatchObject({ seq: 4, status: "pending" });
     expect(s?.loops24h).toBe(4);
     expect(s?.openAlerts).toBe(1);
@@ -374,6 +381,13 @@ describe.skipIf(!online)("api against Postgres", () => {
     expect(o.latency24h).toEqual({ p50: 4_950, p95: 4_950, n: 1 });
     expect(o.hedgedEth).toBeCloseTo(0.0204, 10);
     expect(o.lastLoop?.seq).toBe(4);
+    const [s] = await get<ApiStrategy[]>("/v1/strategies");
+    expect(o.equityUsd).toBeCloseTo((s?.delta.lpUsd ?? 0) + 40, 6);
+    expect(o.netDeltaEth).toBeCloseTo(s?.delta.netEth ?? Number.NaN, 10);
+    expect(o.pnl24h.fundingUsd).toBe(0);
+    const m = await get<{ priceUsd: number; series: unknown[] }>("/v1/market");
+    expect(m.priceUsd).toBeCloseTo(1650, 2);
+    expect(m.series).toHaveLength(1);
   });
 
   it("merges owner actions and incidents in the activity feed", async () => {

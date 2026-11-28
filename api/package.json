@@ -7,7 +7,10 @@
     "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
     "start": "tsx --env-file-if-exists=.env src/index.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "demo:seed": "tsx scripts/seed-demo.ts",
+    "demo:live": "tsx scripts/seed-demo.ts --live",
+    "demo:serve": "HH_DEMO=1 HH_WORKER_SET=feed PONDER_SCHEMA=hh_demo_indexer API_SCHEMA=hh_demo_api tsx src/index.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

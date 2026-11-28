@@ -58,18 +58,16 @@ function ceilDiv(a: bigint, b: bigint): bigint {
   return a / b + (a % b === 0n ? 0n : 1n);
 }
 
-function sqrt(n: bigint): bigint {
+/** floor(sqrt(n)): Newton's method descending from an over-estimate, so it converges in a few steps. */
+export function isqrt(n: bigint): bigint {
   if (n < 0n) throw new Error("negative");
   if (n < 2n) return n;
-  let x = BigInt(Math.floor(Math.sqrt(Number(n))));
-  // Newton refinement to the exact integer square root.
+  // The float root is within ~1e-16 relative; the margin keeps the start at or above the true root.
+  const est = Math.sqrt(Number(n)) * (1 + 1e-12);
+  let x = Number.isFinite(est) ? BigInt(Math.ceil(est)) + 1n : 1n << BigInt((n.toString(2).length >> 1) + 1);
   for (;;) {
     const y = (x + n / x) >> 1n;
-    if (y >= x) {
-      while (x * x > n) x -= 1n;
-      while ((x + 1n) * (x + 1n) <= n) x += 1n;
-      return x;
-    }
+    if (y >= x) return x;
     x = y;
   }
 }
@@ -103,7 +101,7 @@ export function priceUsd6(s: bigint): bigint {
 
 export function sqrtPriceFromUsd6(px6: bigint): bigint {
   if (px6 === 0n) return 0n;
-  return sqrt((px6 * Q192) / WEI_ONE);
+  return isqrt((px6 * Q192) / WEI_ONE);
 }
 
 export function priceFromSqrt(s: bigint): number {

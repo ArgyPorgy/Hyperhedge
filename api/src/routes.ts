@@ -13,6 +13,7 @@ import {
   activityFeed,
   health,
   loopStats,
+  market,
   overview,
   queryAlerts,
   strategySeries,
@@ -72,6 +73,7 @@ export function createApp(deps: { db: Db; env: Env; bus: Bus }) {
     const { cfg } = env;
     const body: ApiConfig = {
       network: env.network,
+      demo: env.demo,
       originChainId: cfg.originChainId,
       reactiveChainId: cfg.reactiveChainId,
       destChainId: cfg.destChainId,
@@ -92,6 +94,8 @@ export function createApp(deps: { db: Db; env: Env; bus: Bus }) {
   });
 
   app.get("/v1/overview", async (c) => c.json(await overview(db, env)));
+
+  app.get("/v1/market", async (c) => c.json(await market(db, env)));
 
   app.get("/v1/health", async (c) => c.json(await health(db, env)));
 

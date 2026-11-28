@@ -31,6 +31,10 @@ export interface Env {
   rpc: { origin: string; reactive: string; dest: string };
   /** Run background workers in this process. Run exactly one worker process per database. */
   workers: boolean;
+  /** Subset of workers to run (HH_WORKER_SET=feed,alerts); null runs all of them. */
+  workerSet: Set<string> | null;
+  /** Serving the seeded demo dataset; the UI labels it and links nothing to explorers. */
+  demo: boolean;
   /** Cron10000 cadence on Reactive, used for the heartbeat-gap alert. */
   cronBlocks: number;
 }
@@ -62,6 +66,8 @@ export function loadEnv(env: Record<string, string | undefined> = process.env): 
       dest: rpcFor(cfg.destChainId, mainnet ? "https://rpc.hyperliquid.xyz/evm" : "https://sepolia.base.org"),
     },
     workers: (env.HH_WORKERS ?? "1") === "1",
+    workerSet: env.HH_WORKER_SET ? new Set(env.HH_WORKER_SET.split(",").map((w) => w.trim())) : null,
+    demo: env.HH_DEMO === "1",
     cronBlocks: int(env.HH_CRON_BLOCKS, 10_000),
   };
 }

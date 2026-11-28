@@ -3,9 +3,13 @@ import {
   amount0,
   ETH_SZ_DECIMALS,
   minOrderSz,
+  NO_LOWER,
+  NO_UPPER,
   priceFromSqrt,
   sqrtPriceAtTick,
   targetSz,
+  triggers,
+  valueInToken1,
 } from "@hyperhedge/shared";
 import type { Db } from "./db";
 import type { Env } from "./env";
@@ -125,42 +129,84 @@ LIMIT 500`,
 
 const big = (v: string | null) => (v == null ? null : BigInt(v));
 
+/** Trigger sqrt price to USD; NO_LOWER, NO_UPPER and the "due now" sentinel 0 have no price. */
+function triggerUsd(s: bigint | null): number | null {
+  if (s == null || s === NO_LOWER || s >= NO_UPPER) return null;
+  return priceFromSqrt(s);
+}
+
 export function computeDelta(
   r: Pick<
     StrategySqlRow,
-    "liquidity" | "tick_lower" | "tick_upper" | "hedge_bps" | "band_sz" | "price_sqrt_p" | "last_sqrt_p"
+    | "liquidity"
+    | "tick_lower"
+    | "tick_upper"
+    | "hedge_bps"
+    | "band_sz"
+    | "price_sqrt_p"
+    | "last_sqrt_p"
+    | "hedged_sz"
+    | "lower_trigger"
+    | "upper_trigger"
   >,
   hedgeEth: number | null,
 ): ApiStrategy["delta"] {
+  const L = BigInt(r.liquidity);
+  const sa = sqrtPriceAtTick(r.tick_lower);
+  const sb = sqrtPriceAtTick(r.tick_upper);
+  const range = { rangeLowUsd: priceFromSqrt(sa), rangeHighUsd: priceFromSqrt(sb) };
   const sqrt = big(r.price_sqrt_p) ?? big(r.last_sqrt_p);
   if (sqrt == null || sqrt === 0n) {
     return {
       sqrtP: null,
       priceUsd: null,
       lpEth: null,
+      lpUsd: null,
       targetEth: null,
       hedgeEth,
+      netEth: null,
       driftEth: null,
       bandEth: null,
       inRange: null,
+      triggerLowUsd: null,
+      triggerHighUsd: null,
+      ...range,
     };
   }
-  const L = BigInt(r.liquidity);
-  const sa = sqrtPriceAtTick(r.tick_lower);
-  const sb = sqrtPriceAtTick(r.tick_upper);
   const lpEth = Number(amount0(L, sa, sb, sqrt)) / 1e18;
-  const targetEth = Number(targetSz(L, sa, sb, sqrt, r.hedge_bps)) / 1e8;
+  const target = targetSz(L, sa, sb, sqrt, r.hedge_bps);
+  const targetEth = Number(target) / 1e8;
   const band = BigInt(r.band_sz);
   const minSz = minOrderSz(sqrt);
+  const bandEff = band > minSz ? band : minSz;
+  // Prefer the bounds HedgeReactive last reported; before its first sync, derive them from the same math.
+  let lower = big(r.lower_trigger);
+  let upper = big(r.upper_trigger);
+  if (lower == null || upper == null) {
+    const held = big(r.hedged_sz) ?? (hedgeEth != null ? BigInt(Math.round(hedgeEth * 1e8)) : target);
+    const t = triggers(
+      { liquidity: L, sqrtPaX96: sa, sqrtPbX96: sb, hedgeBps: r.hedge_bps },
+      held,
+      bandEff,
+      minSz,
+    );
+    lower = t.lower;
+    upper = t.upper;
+  }
   return {
     sqrtP: sqrt.toString(),
     priceUsd: priceFromSqrt(sqrt),
     lpEth,
+    lpUsd: Number(valueInToken1(L, sa, sb, sqrt)) / 1e6,
     targetEth,
     hedgeEth,
+    netEth: hedgeEth == null ? lpEth : lpEth - hedgeEth,
     driftEth: hedgeEth == null ? null : hedgeEth - targetEth,
-    bandEth: Number(band > minSz ? band : minSz) / 1e8,
+    bandEth: Number(bandEff) / 1e8,
     inRange: sqrt >= sa && sqrt < sb,
+    triggerLowUsd: triggerUsd(lower),
+    triggerHighUsd: upper === 0n ? null : triggerUsd(upper),
+    ...range,
   };
 }
 

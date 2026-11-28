@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   amount0,
   amount1,
+  isqrt,
   minOrderSz,
   NO_LOWER,
   NO_UPPER,
@@ -72,5 +73,38 @@ describe("DeltaMath port agrees with the Solidity reference vectors", () => {
     const sz = minOrderSz(s);
     expect(sz).toBeGreaterThanOrEqual(728_371n);
     expect(sz).toBeLessThanOrEqual(728_375n);
+  });
+
+  it("isqrt is exact and fast across magnitudes", () => {
+    let seed = 7n;
+    const next = () => {
+      seed = (seed * 6364136223846793005n + 1442695040888963407n) & ((1n << 256n) - 1n);
+      return seed;
+    };
+    const t0 = performance.now();
+    for (let i = 0; i < 2_000; i++) {
+      const v = next() >> BigInt(i % 250);
+      const r = isqrt(v);
+      expect(r * r <= v && (r + 1n) * (r + 1n) > v).toBe(true);
+    }
+    for (const v of [
+      0n,
+      1n,
+      2n,
+      3n,
+      4n,
+      15n,
+      16n,
+      17n,
+      (1n << 160n) - 1n,
+      (1n << 255n) + 12345n,
+      10n ** 60n,
+    ]) {
+      const r = isqrt(v);
+      expect(r * r <= v && (r + 1n) * (r + 1n) > v).toBe(true);
+    }
+    // A float-seeded root that crawled one unit at a time took seconds per call at 1e49.
+    expect(performance.now() - t0).toBeLessThan(1_000);
+    for (let px = 1_000; px <= 5_000; px += 7) sqrtPriceFromUsd6(BigInt(px) * 1_000_000n + 123_456n);
   });
 });
