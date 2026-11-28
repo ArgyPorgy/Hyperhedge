@@ -14,7 +14,9 @@
     "lint": "biome check .",
     "format": "biome format --write .",
     "contracts:test": "cd contracts && forge test --no-match-path 'test/fork/*'",
-    "contracts:fork": "cd contracts && forge test --match-path 'test/fork/*'"
+    "contracts:fork": "cd contracts && forge test --match-path 'test/fork/*'",
+    "bench:report": "pnpm --filter @hyperhedge/bench report",
+    "docs:latency": "pnpm bench:report"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

@@ -1,0 +1,7 @@
+slither-analyzer 0.11.6
+command: slither src --filter-paths 'lib/' --exclude-dependencies
+cwd: contracts/
+detectors: 98
+first-party High: 0
+first-party Medium: triaged in docs/SECURITY.md
+summary: docs/runs/slither-summary.md

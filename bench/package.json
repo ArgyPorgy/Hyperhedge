@@ -1,0 +1,21 @@
+{
+  "name": "@hyperhedge/bench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "observer": "tsx src/observer.ts",
+    "report": "tsx src/report.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hyperhedge/shared": "workspace:*",
+    "viem": "^2.58.8",
+    "ws": "^8.19.0"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.1",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3"
+  }
+}
