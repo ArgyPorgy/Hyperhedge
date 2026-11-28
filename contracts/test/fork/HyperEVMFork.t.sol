@@ -7,10 +7,10 @@ import { PrecompileLib } from "@hyper-evm-lib/src/PrecompileLib.sol";
 import { CoreSimulatorLib } from "@hyper-evm-lib/test/simulation/CoreSimulatorLib.sol";
 import { TickMath } from "@uniswap/v4-core/src/libraries/TickMath.sol";
 
-import { HedgerBase } from "../../src/hyperevm/HedgerBase.sol";
+import { HedgeEngine } from "../../src/hyperevm/HedgeEngine.sol";
 import { HedgerFactory } from "../../src/hyperevm/HedgerFactory.sol";
 import { HyperHedger } from "../../src/hyperevm/HyperHedger.sol";
-import { HedgerParams } from "../../src/interfaces/IHedgerDeployer.sol";
+import { HedgerParams } from "../../src/interfaces/IHedgeEngine.sol";
 import { CoreReader } from "../../src/lib/CoreReader.sol";
 import { DeltaMath } from "../../src/lib/DeltaMath.sol";
 import { Bind, HedgeKind, HedgeTarget } from "../../src/lib/HedgeTypes.sol";
@@ -105,14 +105,14 @@ contract HyperEVMForkTest is HarnessBase {
 
         // Owner closes without Reactive.
         vm.prank(user);
-        hedger.ownerClose();
+        factory.ownerClose(address(hedger));
         CoreSimulatorLib.nextBlock();
         assertEq(PrecompileLib.position(address(hedger), ETH_PERP).szi, 0, "flat");
 
         // perp -> spot -> EVM -> owner.
         uint256 before = IERC20(USDC).balanceOf(user);
         vm.prank(user);
-        hedger.withdrawMargin{ value: 0.01 ether }(20e6);
+        factory.withdrawMargin{ value: 0.01 ether }(address(hedger), 20e6);
         CoreSimulatorLib.nextBlock();
         assertEq(IERC20(USDC).balanceOf(address(hedger)), 20e6, "USDC landed on the hedger's EVM balance");
         hedger.sweep(USDC);
@@ -146,9 +146,9 @@ contract HyperEVMForkTest is HarnessBase {
         Vm.Log[] memory logs = vm.getRecordedLogs();
         bool snap;
         for (uint256 i; i < logs.length; ++i) {
-            if (logs[i].emitter == address(hedger) && logs[i].topics[0] == HedgerBase.Snapshot.selector) snap = true;
+            if (logs[i].emitter == address(factory) && logs[i].topics[0] == HedgeEngine.Snapshot.selector) snap = true;
         }
         assertTrue(snap);
-        assertEq(hedger.lastHeartbeatAt(), block.timestamp);
+        assertEq(factory.stateOf(address(hedger)).lastHeartbeatAt, block.timestamp);
     }
 }

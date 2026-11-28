@@ -6,11 +6,11 @@ import { PrecompileLib } from "@hyper-evm-lib/src/PrecompileLib.sol";
 import { CoreSimulatorLib } from "@hyper-evm-lib/test/simulation/CoreSimulatorLib.sol";
 import { TickMath } from "@uniswap/v4-core/src/libraries/TickMath.sol";
 
-import { HedgerBase } from "../../src/hyperevm/HedgerBase.sol";
+import { HedgeEngine } from "../../src/hyperevm/HedgeEngine.sol";
 import { HedgerFactory } from "../../src/hyperevm/HedgerFactory.sol";
 import { HyperHedger } from "../../src/hyperevm/HyperHedger.sol";
 import { IHedgerCallbacks } from "../../src/interfaces/IHedgerCallbacks.sol";
-import { HedgerParams } from "../../src/interfaces/IHedgerDeployer.sol";
+import { HedgerParams } from "../../src/interfaces/IHedgeEngine.sol";
 import { CoreActions } from "../../src/lib/CoreActions.sol";
 import { DeltaMath } from "../../src/lib/DeltaMath.sol";
 import { Bind, HedgeKind, HedgeTarget } from "../../src/lib/HedgeTypes.sol";
@@ -27,6 +27,7 @@ contract HedgerHandler is HarnessBase {
     uint256 internal constant GAS = 5_000_000;
 
     HyperHedger public hedger;
+    HedgerFactory public factory;
     MockCallbackProxy public proxy;
     MockERC20 public usdc;
     address public rvm;
@@ -48,7 +49,8 @@ contract HedgerHandler is HarnessBase {
     bool internal _growthAllowed;
     uint256 internal _reduceOnlySz;
 
-    constructor(HyperHedger h, MockCallbackProxy p, MockERC20 u, address rvm_) {
+    constructor(HedgerFactory f, HyperHedger h, MockCallbackProxy p, MockERC20 u, address rvm_) {
+        factory = f;
         hedger = h;
         proxy = p;
         usdc = u;
@@ -88,13 +90,13 @@ contract HedgerHandler is HarnessBase {
     function ownerClose() external {
         vm.recordLogs();
         vm.prank(owner);
-        hedger.ownerClose();
-        _inspect(vm.getRecordedLogs(), 0, hedger.effectiveMode(), true);
+        factory.ownerClose(address(hedger));
+        _inspect(vm.getRecordedLogs(), 0, factory.effectiveMode(address(hedger)), true);
     }
 
     function setMode(uint8 m) external {
         vm.prank(owner);
-        hedger.setMode(HedgerBase.Mode(m % 3));
+        factory.setMode(address(hedger), HedgeEngine.Mode(m % 3));
     }
 
     function movePrice(int16 bps) external {
@@ -156,20 +158,20 @@ contract HedgerHandler is HarnessBase {
     }
 
     function _deliver(bytes memory payload, uint64 seq) internal {
-        uint64 lastBefore = hedger.lastSeq();
+        uint64 lastBefore = factory.stateOf(address(hedger)).lastSeq;
         vm.recordLogs();
         proxy.deliver(rvm, address(hedger), payload, GAS);
         Vm.Log[] memory logs = vm.getRecordedLogs();
-        uint64 lastAfter = hedger.lastSeq();
+        uint64 lastAfter = factory.stateOf(address(hedger)).lastSeq;
         if (lastAfter < lastBefore) ghostSeqRegressed = true;
         if (lastAfter != lastBefore && lastAfter != seq) ghostSeqRegressed = true;
         if (lastAfter > ghostMaxAccepted) ghostMaxAccepted = lastAfter;
         // Mode changes in a callback happen before any order, so the mode after the call is the mode orders saw.
-        _inspect(logs, seq, hedger.effectiveMode(), false);
+        _inspect(logs, seq, factory.effectiveMode(address(hedger)), false);
     }
 
     /// @dev Decodes the CoreWriter orders produced by one call and checks them.
-    function _inspect(Vm.Log[] memory logs, uint64 seq, HedgerBase.Mode modeDuring, bool isOwner) internal {
+    function _inspect(Vm.Log[] memory logs, uint64 seq, HedgeEngine.Mode modeDuring, bool isOwner) internal {
         uint256 ordersThisCall;
         for (uint256 i; i < logs.length; ++i) {
             if (logs[i].emitter != CoreActions.CORE_WRITER) continue;
@@ -182,7 +184,7 @@ contract HedgerHandler is HarnessBase {
             uint64 nonce = uint64(cloid);
             if (++ordersPerNonce[nonce] > 1) ghostDuplicateOrder = true;
             if (!isOwner && nonce != seq) ghostDuplicateOrder = true;
-            if (modeDuring != HedgerBase.Mode.Active && !reduceOnly) ghostReduceOnlyViolated = true;
+            if (modeDuring != HedgeEngine.Mode.Active && !reduceOnly) ghostReduceOnlyViolated = true;
             if (reduceOnly) {
                 _reduceOnlySz += sz;
             } else {
@@ -195,7 +197,8 @@ contract HedgerHandler is HarnessBase {
 
     /// @dev Exposure after an exposure-increasing order: precompile position plus everything still pending.
     function _checkNotional() internal {
-        (, int64 pendingSz, int64 sziAtSend, uint48 sentAt) = hedger.inflight();
+        HedgeEngine.Inflight memory f = factory.stateOf(address(hedger)).inflight;
+        (int64 pendingSz, int64 sziAtSend, uint48 sentAt) = (f.pendingSz, f.sziAtSend, f.sentAt);
         int64 szi = _szi(address(hedger));
         int256 post = int256(szi) * 1e4;
         if (sentAt == block.timestamp && sziAtSend == szi) post += pendingSz;
@@ -223,6 +226,7 @@ contract HedgerHandler is HarnessBase {
 contract HedgerInvariantTest is HarnessBase {
     HedgerHandler internal handler;
     HyperHedger internal hedger;
+    HedgerFactory internal factoryRef;
     MockERC20 internal usdc;
     address internal rvm = makeAddr("reactive");
     address internal owner = makeAddr("owner");
@@ -246,14 +250,15 @@ contract HedgerInvariantTest is HarnessBase {
             )
         );
         _fundCoreAccount(address(hedger), 50e6);
-        handler = new HedgerHandler(hedger, proxy, usdc, rvm);
+        handler = new HedgerHandler(factory, hedger, proxy, usdc, rvm);
+        factoryRef = factory;
         targetContract(address(handler));
     }
 
     /// @dev Invariant 1: lastSeq strictly increases and equals the highest accepted seq.
     function invariant_seqStrictlyIncreasing() public view {
         assertFalse(handler.ghostSeqRegressed());
-        assertEq(hedger.lastSeq(), handler.ghostMaxAccepted());
+        assertEq(factoryRef.stateOf(address(hedger)).lastSeq, handler.ghostMaxAccepted());
     }
 
     /// @dev Invariant 1: at most one order per seq (and per owner nonce).

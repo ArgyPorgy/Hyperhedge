@@ -1,96 +1,63 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
-import { ReentrancyGuard } from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
-
-import { HedgerConfig, HedgerParams, IHedgerDeployer } from "../interfaces/IHedgerDeployer.sol";
-import { CodeStore } from "../lib/CodeStore.sol";
-import { Bind, StrategyIdLib } from "../lib/HedgeTypes.sol";
-import { MirrorHedger } from "./MirrorHedger.sol";
+import { HedgeEngine } from "../hyperevm/HedgeEngine.sol";
+import { HedgerParams } from "../interfaces/IHedgeEngine.sol";
+import { DeltaMath } from "../lib/DeltaMath.sol";
+import { Bind } from "../lib/HedgeTypes.sol";
+import { PxSz } from "../lib/PxSz.sol";
 
 /// @title MirrorHedgerFactory
-/// @notice CREATE2 factory for MirrorHedger with the same salt scheme as HedgerFactory, so a testnet vault pins
-///         Hedger addresses exactly as the mainnet vault does.
-contract MirrorHedgerFactory is IHedgerDeployer, ReentrancyGuard {
-    uint32 public constant ASSET = 1;
-    uint8 public constant SZ_DECIMALS = 4;
-
-    address public immutable override callbackProxy;
-    address public immutable override reactive;
+/// @notice Testnet stand-in for HedgerFactory on chains without HyperCore (Base Sepolia, reached from Lasna). Deploys
+///         the same HyperHedger account with the same CREATE2 scheme and runs the same engine logic, but prices at the
+///         pool price carried by the callback and fills orders instantly against a simulated ETH perp position.
+contract MirrorHedgerFactory is HedgeEngine {
+    /// @notice Simulated perp equity used by the leverage clamp, USD 6 dp.
     uint64 public immutable simEquity6;
-    bytes32 public immutable INIT_CODE_HASH;
-    /// @notice Data contract holding the Hedger creation code (kept out of this contract's runtime for EIP-170).
-    address public immutable hedgerCode;
 
-    uint64 public hedgerCount;
-    mapping(bytes32 strategyId => address hedger) public hedgerOf;
+    /// @notice Simulated position per Hedger in 10^-szDecimals units.
+    mapping(address hedger => int64) public simSzi;
+    /// @notice Last price seen per Hedger, USD 6 dp; used when a callback carries no pool price.
+    mapping(address hedger => uint256) public lastPx6;
 
-    HedgerConfig private _pending;
+    event MirrorFill(bytes32 indexed id, uint128 cloid, int64 szi, uint64 px8);
 
-    error NotOwner();
-    error BadParams();
-    error AlreadyCreated();
-    error NotDeploying();
-    error ZeroAddress();
-    error DeployFailed();
-
-    constructor(address callbackProxy_, address reactive_, uint64 simEquity6_) {
-        if (callbackProxy_ == address(0) || reactive_ == address(0)) revert ZeroAddress();
-        callbackProxy = callbackProxy_;
-        reactive = reactive_;
+    constructor(address callbackProxy_, address reactive_, uint64 simEquity6_)
+        HedgeEngine(callbackProxy_, reactive_, 1, 4)
+    {
         simEquity6 = simEquity6_;
-        bytes memory init = type(MirrorHedger).creationCode;
-        INIT_CODE_HASH = keccak256(init);
-        hedgerCode = CodeStore.write(init);
     }
 
     function create(Bind calldata b, HedgerParams calldata p) external payable nonReentrant returns (address hedger) {
-        if (b.owner != msg.sender) revert NotOwner();
-        if (p.maxLevX100 < 100 || p.maxLevX100 > 500 || p.maxSlipBps == 0 || p.maxSlipBps > 300 || p.divergenceBps < 10
-                || p.maxOrdersPerHour == 0 || p.maxOrdersPerHour > 120 || p.inflightTtl < 5 || p.inflightTtl > 120
-        ) revert BadParams();
-        bytes32 id = StrategyIdLib.compute(b);
-        if (hedgerOf[id] != address(0)) revert AlreadyCreated();
-        uint64 index = ++hedgerCount;
-        _pending = HedgerConfig({
-            strategyId: id,
-            index: index,
-            originChainId: b.originChainId,
-            vault: b.vault,
-            tokenId: b.tokenId,
-            owner: b.owner,
-            asset: ASSET,
-            szDecimals: SZ_DECIMALS,
-            capLevX100: p.maxLevX100,
-            capSlipBps: p.maxSlipBps,
-            divergenceBps: p.divergenceBps,
-            maxOrdersPerHour: p.maxOrdersPerHour,
-            inflightTtl: p.inflightTtl,
-            usdc: address(0),
-            coreDepositWallet: address(0),
-            maxMarginUsdc: simEquity6,
-            initialDeposit: 0
-        });
-        hedger = _deploy(id);
-        delete _pending;
-        hedgerOf[id] = hedger;
-        emit HedgerCreated(id, hedger, msg.sender, index, b, p, 0);
+        (hedger,) = _create(b, p, 0);
     }
 
-    function deployConfig() external view returns (HedgerConfig memory) {
-        if (_pending.strategyId == bytes32(0)) revert NotDeploying();
-        return _pending;
+    function _readMarket(address account, uint160 refSqrtPX96) internal override returns (bool ok, Market memory m) {
+        uint256 px6 = refSqrtPX96 != 0 ? DeltaMath.priceUsd6(refSqrtPX96) : lastPx6[account];
+        if (px6 == 0) return (false, m);
+        lastPx6[account] = px6;
+        int64 szi = simSzi[account];
+        int256 sz8 = PxSz.sziToSz8(szi, szDecimals);
+        uint256 absSz8 = sz8 >= 0 ? uint256(sz8) : uint256(-sz8);
+        m.px6 = px6;
+        m.px8 = px6 * 100;
+        m.szi = szi;
+        m.accountValue = int64(uint64(simEquity6));
+        m.ntlPos = uint64(absSz8 * px6 / DeltaMath.SZ_ONE);
+        return (true, m);
     }
 
-    function _deploy(bytes32 salt) internal returns (address hedger) {
-        bytes memory init = CodeStore.read(hedgerCode);
-        assembly ("memory-safe") {
-            hedger := create2(callvalue(), add(init, 0x20), mload(init), salt)
-        }
-        if (hedger == address(0)) revert DeployFailed();
+    function _sendOrder(address account, bool isBuy, uint64 px8, uint64 sz8, bool, uint128 cloid)
+        internal
+        override
+        returns (bool)
+    {
+        int64 lots = int64(uint64(sz8 / PxSz.lot(szDecimals)));
+        int64 next = simSzi[account] + (isBuy ? lots : -lots);
+        simSzi[account] = next;
+        emit MirrorFill(_config[account].strategyId, cloid, next, px8);
+        return true;
     }
 
-    function predict(bytes32 strategyId) external view returns (address) {
-        return address(uint160(uint256(keccak256(abi.encodePacked(bytes1(0xff), address(this), strategyId, INIT_CODE_HASH)))));
-    }
+    function _syncMargin(address) internal override { }
 }

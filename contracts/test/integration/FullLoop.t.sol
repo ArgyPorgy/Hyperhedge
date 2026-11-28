@@ -6,11 +6,11 @@ import { IReactive } from "@reactive/src/interfaces/IReactive.sol";
 import { TickMath } from "@uniswap/v4-core/src/libraries/TickMath.sol";
 
 import { StrategyVault } from "../../src/base/StrategyVault.sol";
-import { HedgerBase } from "../../src/hyperevm/HedgerBase.sol";
+import { HedgeEngine } from "../../src/hyperevm/HedgeEngine.sol";
 import { HedgerFactory } from "../../src/hyperevm/HedgerFactory.sol";
 import { HyperHedger } from "../../src/hyperevm/HyperHedger.sol";
 import { IHedgerCallbacks } from "../../src/interfaces/IHedgerCallbacks.sol";
-import { HedgerParams } from "../../src/interfaces/IHedgerDeployer.sol";
+import { HedgerParams } from "../../src/interfaces/IHedgeEngine.sol";
 import { DeltaMath } from "../../src/lib/DeltaMath.sol";
 import { Bind, HedgeParams, HedgeTarget, RejectReason } from "../../src/lib/HedgeTypes.sol";
 import { PxSz } from "../../src/lib/PxSz.sol";
@@ -149,7 +149,7 @@ contract FullLoopTest is HarnessBase {
         int256 opened = int256(_szi(address(hedger))) * 1e4;
         assertApproxEqAbs(opened, _expected(s0), 1e4, "short = 65% of LP token0");
         assertLt(opened, 0);
-        assertEq(hedger.lastSeq(), 1);
+        assertEq(factory.stateOf(address(hedger)).lastSeq, 1);
 
         // Price falls ~2.5%: LP holds more ETH, the short grows.
         vm.warp(block.timestamp + 31);
@@ -165,7 +165,7 @@ contract FullLoopTest is HarnessBase {
 
         // Pause: reduce-only, swap subscription dropped.
         assertEq(_loop(user, address(vault), abi.encodeCall(vault.pause, (id))), 1);
-        assertEq(uint8(hedger.effectiveMode()), uint8(HedgerBase.Mode.ReduceOnly));
+        assertEq(uint8(factory.effectiveMode(address(hedger))), uint8(HedgeEngine.Mode.ReduceOnly));
         assertFalse(_isSub(address(rc), block.chainid, address(pool), uint256(0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67), REACTIVE_IGNORE));
 
         // Resume at the original price: the short shrinks back.
@@ -173,7 +173,7 @@ contract FullLoopTest is HarnessBase {
         _setPx(_rawFromSqrt(s0));
         pool.setPrice(s0);
         assertEq(_loop(user, address(vault), abi.encodeCall(vault.resume, (id))), 1);
-        assertEq(uint8(hedger.effectiveMode()), uint8(HedgerBase.Mode.Active));
+        assertEq(uint8(factory.effectiveMode(address(hedger))), uint8(HedgeEngine.Mode.Active));
         assertApproxEqAbs(int256(_szi(address(hedger))) * 1e4, _expected(s0), 1e4);
 
         // Close: flat on HyperCore.
@@ -184,7 +184,7 @@ contract FullLoopTest is HarnessBase {
         vm.prank(user);
         vault.withdraw(id);
         assertEq(npm.ownerOf(tokenId), user);
-        assertEq(hedger.lastSeq(), 5, "register, swap, pause, resume, close");
+        assertEq(factory.stateOf(address(hedger)).lastSeq, 5, "register, swap, pause, resume, close");
     }
 
     function test_fullLoop_withdrawWithoutCloseStillFlattens() public {

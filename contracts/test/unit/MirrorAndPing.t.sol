@@ -6,10 +6,10 @@ import { IPayable } from "@reactive/src/interfaces/IPayable.sol";
 import { TickMath } from "@uniswap/v4-core/src/libraries/TickMath.sol";
 
 import { IHedgerCallbacks } from "../../src/interfaces/IHedgerCallbacks.sol";
-import { HedgerParams } from "../../src/interfaces/IHedgerDeployer.sol";
+import { HedgerParams } from "../../src/interfaces/IHedgeEngine.sol";
 import { DeltaMath } from "../../src/lib/DeltaMath.sol";
 import { Bind, HedgeKind, HedgeTarget, StrategyIdLib } from "../../src/lib/HedgeTypes.sol";
-import { MirrorHedger } from "../../src/mirror/MirrorHedger.sol";
+import { HyperHedger } from "../../src/hyperevm/HyperHedger.sol";
 import { MirrorHedgerFactory } from "../../src/mirror/MirrorHedgerFactory.sol";
 import { PingReactive } from "../../src/smoke/PingReactive.sol";
 import { PingReceiver } from "../../src/smoke/PingReceiver.sol";
@@ -32,7 +32,7 @@ contract MirrorHedgerTest is HarnessBase {
     function test_mirror_sameBindingAndSizingAsHyperHedger() public {
         Bind memory b = Bind({ originChainId: 84532, vault: address(0xBA5E), tokenId: 4, owner: owner });
         vm.prank(owner);
-        MirrorHedger h = MirrorHedger(
+        HyperHedger h = HyperHedger(
             payable(factory.create(b, HedgerParams({ maxLevX100: 300, maxSlipBps: 50, divergenceBps: 75, maxOrdersPerHour: 60, inflightTtl: 10 })))
         );
         assertEq(address(h), factory.predict(StrategyIdLib.compute(b)));
@@ -51,10 +51,10 @@ contract MirrorHedgerTest is HarnessBase {
         bytes32 id = h.strategyId();
         assertTrue(proxy.deliver(rvm, address(h), abi.encodeCall(IHedgerCallbacks.applyHedge, (address(0), id, 1, t)), 2_000_000));
         // Instant simulated fill at the pool price, rounded to the 1e-4 ETH lot.
-        assertEq(int256(h.simSzi()) * 1e4, -int256(uint256(uint64(t.target)) / 1e4 * 1e4));
+        assertEq(int256(factory.simSzi(address(h))) * 1e4, -int256(uint256(uint64(t.target)) / 1e4 * 1e4));
         // Close flattens.
         assertTrue(proxy.deliver(rvm, address(h), abi.encodeCall(IHedgerCallbacks.close, (address(0), id, 2)), 2_000_000));
-        assertEq(h.simSzi(), 0);
+        assertEq(factory.simSzi(address(h)), 0);
         // Foreign reactive rejected.
         assertFalse(
             proxy.deliver(makeAddr("x"), address(h), abi.encodeCall(IHedgerCallbacks.close, (address(0), id, 3)), 2_000_000)

@@ -475,7 +475,7 @@ contract StrategyVaultTest is Test {
         assertEq(h, address(uint160(uint256(keccak256(abi.encodePacked(bytes1(0xff), HEDGER_FACTORY, id, INIT_HASH))))));
     }
 
-    function test_bandFloorUsesPoolPrice() public view {
+    function test_bandFloorUsesPoolPrice() public pure {
         uint256 px = DeltaMath.priceUsd6(TickMath.getSqrtPriceAtTick(T_MID));
         assertApproxEqRel(px, 1647e6, 0.002e18);
     }
