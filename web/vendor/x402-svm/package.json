@@ -1,0 +1,13 @@
+{
+  "name": "@x402/svm",
+  "version": "0.0.0",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./exact/client": "./index.js",
+    "./upto/client": "./index.js",
+    "./client": "./index.js",
+    "./*": "./index.js"
+  }
+}
