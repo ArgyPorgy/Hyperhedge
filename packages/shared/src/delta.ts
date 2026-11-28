@@ -19,7 +19,8 @@ const MAX_UINT256 = (1n << 256n) - 1n;
 export function sqrtPriceAtTick(tick: number): bigint {
   if (tick < MIN_TICK || tick > MAX_TICK) throw new Error("tick out of range");
   const abs = BigInt(Math.abs(tick));
-  let price = (abs & 0x1n) !== 0n ? 0xfffcb933bd6fad37aa2d162d1a594001n : 0x100000000000000000000000000000000n;
+  let price =
+    (abs & 0x1n) !== 0n ? 0xfffcb933bd6fad37aa2d162d1a594001n : 0x100000000000000000000000000000000n;
   const steps: [bigint, bigint][] = [
     [0x2n, 0xfff97272373d413259a46990580e213an],
     [0x4n, 0xfff2e50f5f656932ef12357cf3c7fdccn],
@@ -77,7 +78,7 @@ function sqrt(n: bigint): bigint {
 export function amount0(L: bigint, sa: bigint, sb: bigint, s: bigint): bigint {
   if (L === 0n || sa === 0n || sa >= sb || s >= sb) return 0n;
   const p = s < sa ? sa : s;
-  return (((L << 96n) * (sb - p)) / sb) / p;
+  return ((L << 96n) * (sb - p)) / sb / p;
 }
 
 /** token1 (raw) held by liquidity L over [sa, sb) at s, rounded down. */

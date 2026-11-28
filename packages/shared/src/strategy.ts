@@ -1,7 +1,12 @@
 import { type Address, encodeAbiParameters, getContractAddress, type Hex, keccak256 } from "viem";
 
 /** StrategyIdLib.compute: keccak256(abi.encode(originChainId, vault, tokenId, owner)). */
-export function strategyId(originChainId: bigint | number, vault: Address, tokenId: bigint, owner: Address): Hex {
+export function strategyId(
+  originChainId: bigint | number,
+  vault: Address,
+  tokenId: bigint,
+  owner: Address,
+): Hex {
   return keccak256(
     encodeAbiParameters(
       [{ type: "uint256" }, { type: "address" }, { type: "uint256" }, { type: "address" }],

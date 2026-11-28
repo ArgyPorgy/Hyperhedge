@@ -18,7 +18,10 @@ export function szToEth(sz: bigint | number | string | null | undefined): number
   return Number(BigInt(sz)) / 1e8;
 }
 
-export function fmtSz(sz: bigint | number | string | null | undefined, opts: { sign?: boolean } = {}): string {
+export function fmtSz(
+  sz: bigint | number | string | null | undefined,
+  opts: { sign?: boolean } = {},
+): string {
   return fmtEth(szToEth(sz), opts);
 }
 

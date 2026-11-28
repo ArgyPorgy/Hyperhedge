@@ -55,7 +55,13 @@ describe("loops", () => {
   });
 
   it("derives status from the furthest leg", () => {
-    const base = { callbackTx: "0x1", callbackError: null, reactiveTs: 0, rejectReason: null, noopReason: null };
+    const base = {
+      callbackTx: "0x1",
+      callbackError: null,
+      reactiveTs: 0,
+      rejectReason: null,
+      noopReason: null,
+    };
     expect(loopStatus({ ...base, orderSz: "730000", fillSz: 0.0073 })).toBe("filled");
     expect(loopStatus({ ...base, orderSz: "730000", fillSz: 0.002 })).toBe("partial");
     expect(loopStatus({ ...base, orderSz: "730000", fillSz: null })).toBe("pending");
@@ -76,7 +82,12 @@ describe("loops", () => {
 
 describe("strategy id and Hedger address", () => {
   it("matches the contract formula", () => {
-    const id = strategyId(8453, "0x0000000000000000000000000000000000000001", 7n, "0x0000000000000000000000000000000000000002");
+    const id = strategyId(
+      8453,
+      "0x0000000000000000000000000000000000000001",
+      7n,
+      "0x0000000000000000000000000000000000000002",
+    );
     // Expected values computed independently with `cast keccak $(cast abi-encode ...)` and `cast create2`.
     expect(id).toBe("0xcbe94ac92970a7007e841f4b104fe4ef7aea88ba9d6cd1d657304da98ba3d69d");
     const h = predictHedger("0x0000000000000000000000000000000000000003", id, `0x${"11".repeat(32)}`);

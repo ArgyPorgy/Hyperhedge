@@ -58,16 +58,18 @@ function diff(a: number | null, b: number | null): number | null {
   return a != null && b != null ? Math.max(0, b - a) : null;
 }
 
-export function legTimes(l: Pick<
-  LoopRow,
-  | "originSeenMs"
-  | "originTs"
-  | "reactiveSeenMs"
-  | "reactiveTs"
-  | "callbackSeenMs"
-  | "callbackTs"
-  | "fillTimeMs"
->): LegTimes {
+export function legTimes(
+  l: Pick<
+    LoopRow,
+    | "originSeenMs"
+    | "originTs"
+    | "reactiveSeenMs"
+    | "reactiveTs"
+    | "callbackSeenMs"
+    | "callbackTs"
+    | "fillTimeMs"
+  >,
+): LegTimes {
   const o = pick(l.originSeenMs, l.originTs);
   const r = pick(l.reactiveSeenMs, l.reactiveTs);
   const c = pick(l.callbackSeenMs, l.callbackTs);
@@ -126,7 +128,12 @@ export interface LegStats {
 
 export function legStats(values: (number | null)[]): LegStats {
   const v = values.filter((x): x is number => x != null && Number.isFinite(x));
-  return { n: v.length, p50: percentile(v, 50), p95: percentile(v, 95), max: v.length ? Math.max(...v) : null };
+  return {
+    n: v.length,
+    p50: percentile(v, 50),
+    p95: percentile(v, 95),
+    max: v.length ? Math.max(...v) : null,
+  };
 }
 
 /** Log-spaced histogram bins in milliseconds. */
