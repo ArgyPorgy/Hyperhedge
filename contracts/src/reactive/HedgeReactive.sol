@@ -54,11 +54,10 @@ contract HedgeReactive is AbstractReactive {
         uint64 bandSz;
         uint16 maxSlipBps;
         uint16 maxLevX100;
-        // slots 4..8
+        // slots 4..7
         uint160 sqrtPaX96;
         uint160 sqrtPbX96;
         bytes32 pool;
-        bytes32 tokenKey;
         uint256 tokenId;
     }
 
@@ -430,9 +429,7 @@ contract HedgeReactive is AbstractReactive {
         st.lastHedgeAt = 0;
         st.skipNotified = false;
 
-        bytes32 tk = _tokenKey(log_.chainId, npm, d.tokenId);
-        st.tokenKey = tk;
-        strategyOfToken[tk] = id;
+        strategyOfToken[_tokenKey(log_.chainId, npm, d.tokenId)] = id;
         _subscribe(log_.chainId, npm, INCREASE_TOPIC, d.tokenId);
         _subscribe(log_.chainId, npm, DECREASE_TOPIC, d.tokenId);
 
@@ -534,7 +531,7 @@ contract HedgeReactive is AbstractReactive {
         uint256 tokenId = st.tokenId;
         _unsubscribe(log_.chainId, npm, INCREASE_TOPIC, tokenId);
         _unsubscribe(log_.chainId, npm, DECREASE_TOPIC, tokenId);
-        delete strategyOfToken[st.tokenKey];
+        delete strategyOfToken[_tokenKey(log_.chainId, npm, tokenId)];
 
         bytes memory payload = abi.encodeCall(IHedgerCallbacks.close, (address(0), id, st.seq + 1));
         _requestControl(id, st, payload, HedgeKind.CLOSE, true, log_);

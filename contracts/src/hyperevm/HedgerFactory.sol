@@ -9,6 +9,7 @@ import { ICoreDepositWallet } from "@hyper-evm-lib/src/interfaces/ICoreDepositWa
 import { HedgerConfig, HedgerParams, IHedgerDeployer } from "../interfaces/IHedgerDeployer.sol";
 import { CoreActions } from "../lib/CoreActions.sol";
 import { CoreReader } from "../lib/CoreReader.sol";
+import { CodeStore } from "../lib/CodeStore.sol";
 import { Bind, StrategyIdLib } from "../lib/HedgeTypes.sol";
 import { HyperHedger } from "./HyperHedger.sol";
 
@@ -35,6 +36,8 @@ contract HedgerFactory is IHedgerDeployer, ReentrancyGuard {
     /// @notice Per-strategy cap on net USDC margin (6 dp); zero means uncapped.
     uint64 public immutable maxMarginUsdc;
     bytes32 public immutable INIT_CODE_HASH;
+    /// @notice Data contract holding the Hedger creation code (kept out of this contract's runtime for EIP-170).
+    address public immutable hedgerCode;
 
     uint64 public hedgerCount;
     mapping(bytes32 strategyId => address hedger) public hedgerOf;
@@ -48,6 +51,7 @@ contract HedgerFactory is IHedgerDeployer, ReentrancyGuard {
     error NotDeploying();
     error WrongAsset();
     error ZeroAddress();
+    error DeployFailed();
 
     /// @param expectedCoin keccak256 of the perp's coin name, checked against the perpAssetInfo precompile.
     constructor(
@@ -72,7 +76,9 @@ contract HedgerFactory is IHedgerDeployer, ReentrancyGuard {
         asset = asset_;
         szDecimals = szd;
         maxMarginUsdc = maxMarginUsdc_;
-        INIT_CODE_HASH = keccak256(type(HyperHedger).creationCode);
+        bytes memory init = type(HyperHedger).creationCode;
+        INIT_CODE_HASH = keccak256(init);
+        hedgerCode = CodeStore.write(init);
     }
 
     /// @notice Creates the caller's Hedger for `b` and deposits `usdcAmount` to its HyperCore spot balance.
@@ -110,7 +116,7 @@ contract HedgerFactory is IHedgerDeployer, ReentrancyGuard {
             maxMarginUsdc: maxMarginUsdc,
             initialDeposit: usdcAmount
         });
-        hedger = address(new HyperHedger{ salt: id, value: msg.value }());
+        hedger = _deploy(id);
         delete _pending;
         hedgerOf[id] = hedger;
 
@@ -126,6 +132,14 @@ contract HedgerFactory is IHedgerDeployer, ReentrancyGuard {
     function deployConfig() external view returns (HedgerConfig memory) {
         if (_pending.strategyId == bytes32(0)) revert NotDeploying();
         return _pending;
+    }
+
+    function _deploy(bytes32 salt) internal returns (address hedger) {
+        bytes memory init = CodeStore.read(hedgerCode);
+        assembly ("memory-safe") {
+            hedger := create2(callvalue(), add(init, 0x20), mload(init), salt)
+        }
+        if (hedger == address(0)) revert DeployFailed();
     }
 
     /// @inheritdoc IHedgerDeployer

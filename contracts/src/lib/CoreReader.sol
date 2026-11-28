@@ -68,9 +68,18 @@ library CoreReader {
     /// @return coinHash    keccak256 of the coin name.
     function perpAssetInfo(uint32 perp) internal view returns (bool ok, uint8 szDecimals, bytes32 coinHash) {
         (bool success, bytes memory ret) = PERP_ASSET_INFO.staticcall{ gas: READ_GAS }(abi.encode(perp));
-        if (!success || ret.length < 192) return (false, 0, bytes32(0));
-        (string memory coin,, uint8 sz,,) = abi.decode(ret, (string, uint32, uint8, uint8, bool));
-        return (true, sz, keccak256(bytes(coin)));
+        if (!success || ret.length < 224) return (false, 0, bytes32(0));
+        PerpAssetInfo memory info = abi.decode(ret, (PerpAssetInfo));
+        return (true, info.szDecimals, keccak256(bytes(info.coin)));
+    }
+
+    /// @dev Layout returned by the perpAssetInfo precompile (one ABI-encoded struct).
+    struct PerpAssetInfo {
+        string coin;
+        uint32 marginTableId;
+        uint8 szDecimals;
+        uint8 maxLeverage;
+        bool onlyIsolated;
     }
 
     function _word(bytes memory data, uint256 index) private pure returns (uint256 w) {
