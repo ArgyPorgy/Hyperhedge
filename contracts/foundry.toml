@@ -17,6 +17,8 @@ fs_permissions = [
   { access = "read-write", path = "./deployments" },
 ]
 ignored_warnings_from = ["lib/"]
+# HyperEVM small blocks cap gas at 3M; the HyperCore simulator alone needs more to deploy in fork tests.
+disable_block_gas_limit = true
 
 [profile.default.fuzz]
 runs = 1000
