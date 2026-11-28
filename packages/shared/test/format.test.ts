@@ -70,6 +70,24 @@ describe("loops", () => {
     expect(loopStatus({ ...base, callbackError: "0x", orderSz: null, fillSz: null })).toBe("failed");
   });
 
+  it("marks orders HyperCore ended or never saw as missed", () => {
+    const sent = {
+      callbackTx: "0x1",
+      callbackError: null,
+      reactiveTs: 1_000,
+      callbackTs: 1_002,
+      rejectReason: null,
+      noopReason: null,
+      orderSz: "730000",
+      fillSz: null,
+    };
+    expect(loopStatus({ ...sent, orderStatus: "iocCancelRejected", nowMs: 1_005_000 })).toBe("missed");
+    expect(loopStatus({ ...sent, orderStatus: null, nowMs: 1_002_000 + 59_000 })).toBe("pending");
+    expect(loopStatus({ ...sent, orderStatus: "unknownOid", nowMs: 1_002_000 + 61_000 })).toBe("missed");
+    expect(loopStatus({ ...sent, orderStatus: "filled", nowMs: 1_002_000 + 61_000 })).toBe("pending");
+    expect(loopStatus({ ...sent, fillSz: 0.0073, orderStatus: "canceled" })).toBe("filled");
+  });
+
   it("percentiles and histogram", () => {
     expect(percentile([5, 1, 3, 2, 4], 50)).toBe(3);
     expect(percentile([1, 2, 3, 4, 100], 95)).toBe(100);

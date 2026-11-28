@@ -57,6 +57,9 @@ export const MODE_LABEL = ["Active", "Reduce-only", "Closed"] as const;
 export const STRATEGY_STATUS = ["None", "Active", "Paused", "Closed"] as const;
 export type StrategyStatus = (typeof STRATEGY_STATUS)[number];
 
+/** HedgeReactive.MAX_CALLBACKS_PER_REACT: callbacks one react() may request (heartbeats are batched by this). */
+export const MAX_CALLBACKS_PER_REACT = 8;
+
 export const ETH_PERP = 1;
 export const ETH_SZ_DECIMALS = 4;
 export const MIN_ORDER_USD = 12;

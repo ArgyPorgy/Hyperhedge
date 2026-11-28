@@ -1,0 +1,50 @@
+[
+ {
+  "universe": [
+   {
+    "szDecimals": 5,
+    "name": "BTC",
+    "maxLeverage": 40,
+    "marginTableId": 56
+   },
+   {
+    "szDecimals": 4,
+    "name": "ETH",
+    "maxLeverage": 25,
+    "marginTableId": 55
+   }
+  ]
+ },
+ [
+  {
+   "funding": "0.0000105138",
+   "openInterest": "34972.05524",
+   "prevDayPx": "60277.0",
+   "dayNtlVlm": "1603791668.6188280582",
+   "premium": "-0.0004340161",
+   "oraclePx": "59444.8",
+   "markPx": "59419.0",
+   "midPx": "59418.5",
+   "impactPxs": [
+    "59418.0",
+    "59419.0"
+   ],
+   "dayBaseVlm": "26884.72196"
+  },
+  {
+   "funding": "0.0000125",
+   "openInterest": "620913.4034000002",
+   "prevDayPx": "1679.8",
+   "dayNtlVlm": "386515389.8272801638",
+   "premium": "-0.000363901",
+   "oraclePx": "1648.8",
+   "markPx": "1648.1",
+   "midPx": "1648.15",
+   "impactPxs": [
+    "1648.1",
+    "1648.2"
+   ],
+   "dayBaseVlm": "233004.668"
+  }
+ ]
+]

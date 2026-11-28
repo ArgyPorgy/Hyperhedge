@@ -1,0 +1,30 @@
+{
+ "found": {
+  "status": "order",
+  "order": {
+   "order": {
+    "coin": "ETH",
+    "side": "B",
+    "limitPx": "1648.1",
+    "sz": "0.4562",
+    "oid": 618848447730,
+    "timestamp": 1795884157813,
+    "triggerCondition": "N/A",
+    "isTrigger": false,
+    "triggerPx": "0.0",
+    "children": [],
+    "isPositionTpsl": false,
+    "reduceOnly": false,
+    "orderType": "Limit",
+    "origSz": "0.5",
+    "tif": "Alo",
+    "cloid": "0x000000000000000000066158dd451801"
+   },
+   "status": "canceled",
+   "statusTimestamp": 1795884186693
+  }
+ },
+ "unknown": {
+  "status": "unknownOid"
+ }
+}

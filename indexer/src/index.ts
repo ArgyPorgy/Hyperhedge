@@ -14,9 +14,11 @@ import {
   strategy,
   subscription,
 } from "ponder:schema";
-import { HedgeKind } from "@hyperhedge/shared";
+import { HedgeKind, type Network, networkConfig } from "@hyperhedge/shared";
 import { type Hex, toHex } from "viem";
 
+const cfg = networkConfig((process.env.HH_NETWORK ?? "mainnet") as Network, process.env);
+const sameAddress = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const loopId = (id: Hex, seq: bigint) => `${id}-${seq}`;
 const uintToHash = (v: bigint) => toHex(v, { size: 32 });
 const ts = (t: bigint) => Number(t);
@@ -449,8 +451,11 @@ ponder.on("CallbackProxy:CallbackFailure", async ({ event, context }) => {
   const h = await context.db.find(hedger, { address: event.args.target_ });
   if (!h) return;
   const payload = event.args.payload_;
-  // applyHedge/heartbeat/pauseHedge/close(address rvm, bytes32 id, uint64 seq, ...)
-  const seq = payload.length >= 2 + 2 * 100 ? BigInt(`0x${payload.slice(2 + 8 + 128, 2 + 8 + 192)}`) : null;
+  // applyHedge/heartbeat/pauseHedge/close(address rvm, bytes32 id, uint64 seq, ...). Reactive overwrites the
+  // first argument with the requesting contract, so a foreign rvm means someone else targeted this Hedger.
+  const full = payload.length >= 2 + 2 * 100;
+  const rvm = full ? (`0x${payload.slice(2 + 8 + 24, 2 + 8 + 64)}` as Hex) : null;
+  const seq = full ? BigInt(`0x${payload.slice(2 + 8 + 128, 2 + 8 + 192)}`) : null;
   await context.db
     .insert(incident)
     .values({
@@ -461,10 +466,10 @@ ponder.on("CallbackProxy:CallbackFailure", async ({ event, context }) => {
       strategyId: h.strategyId,
       txHash: event.transaction.hash,
       ts: ts(event.block.timestamp),
-      detail: { selector: payload.slice(0, 10), seq: seq?.toString() ?? null },
+      detail: { selector: payload.slice(0, 10), rvm, seq: seq?.toString() ?? null },
     })
     .onConflictDoNothing();
-  if (seq != null) {
+  if (seq != null && rvm != null && sameAddress(rvm, cfg.reactive)) {
     await upsertCallback(event, context, h.strategyId, seq, { callbackError: event.transaction.hash });
   }
 });

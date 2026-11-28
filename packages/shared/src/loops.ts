@@ -4,20 +4,26 @@
 
 export type LoopStatus = "pending" | "filled" | "partial" | "rejected" | "skipped" | "failed" | "missed";
 
+/**
+ * Engine and reactive events land on different chains and can be indexed in either order, so every leg is
+ * nullable until its event has been seen. Integers wider than 2^53 (sizes, prices, sqrt prices) are strings.
+ */
 export interface LoopRow {
+  id: string;
   strategyId: string;
   seq: number;
-  kind: number;
-  target: string;
-  sqrtP: string;
+  kind: number | null;
+  /** Target short size requested by HedgeReactive, 1e8 ETH units. */
+  target: string | null;
+  sqrtP: string | null;
   originChainId: number;
   originTx: string | null;
   originBlock: number | null;
   originTs: number | null;
   originSeenMs: number | null;
-  reactiveTx: string;
-  reactiveBlock: number;
-  reactiveTs: number;
+  reactiveTx: string | null;
+  reactiveBlock: number | null;
+  reactiveTs: number | null;
   reactiveSeenMs: number | null;
   callbackChainId: number | null;
   callbackTx: string | null;
@@ -25,19 +31,29 @@ export interface LoopRow {
   callbackTs: number | null;
   callbackSeenMs: number | null;
   callbackError: string | null;
+  /** HyperCore client order id as 0x + 32 hex chars. */
   cloid: string | null;
-  orderSz: string | null;
-  orderPx: string | null;
   isBuy: boolean | null;
+  /** 1e8 ETH units. */
+  orderSz: string | null;
+  /** 1e8 USD units (HyperCore limit price encoding). */
+  orderPx: string | null;
+  expectedSzi: string | null;
   oracleTarget: string | null;
-  oraclePx6: string | null;
+  clamped: boolean;
   rejectReason: number | null;
   noopReason: number | null;
+  orderStatus: string | null;
   fillTimeMs: number | null;
+  fillSeenMs: number | null;
   fillPx: number | null;
   fillSz: number | null;
   fillHash: string | null;
   status: LoopStatus;
+}
+
+export interface ApiLoop extends LoopRow {
+  legs: LegTimes;
 }
 
 export interface LegTimes {
@@ -90,6 +106,40 @@ export function legTimes(
   };
 }
 
+/** A sent order without a fill after this long raises the missing-fill alert. */
+export const MISSING_FILL_MS = 15_000;
+/** A sent order HyperCore still does not know after this long was dropped (CoreWriter actions fail silently). */
+export const LOST_ORDER_MS = 60_000;
+
+/** HyperCore orderStatus values that end an order without (further) fills. */
+export const TERMINAL_UNFILLED = new Set([
+  "canceled",
+  "rejected",
+  "marginCanceled",
+  "openInterestCapCanceled",
+  "selfTradeCanceled",
+  "reduceOnlyCanceled",
+  "siblingFilledCanceled",
+  "delistedCanceled",
+  "liquidatedCanceled",
+  "scheduledCancel",
+  "tickRejected",
+  "minTradeNtlRejected",
+  "perpMarginRejected",
+  "reduceOnlyRejected",
+  "badAloPxRejected",
+  "iocCancelRejected",
+  "badTriggerPxRejected",
+  "marketOrderNoLiquidityRejected",
+  "positionIncreaseAtOpenInterestCapRejected",
+  "positionFlipAtOpenInterestCapRejected",
+  "tooAggressiveAtOpenInterestCapRejected",
+  "openInterestIncreaseRejected",
+  "insufficientSpotBalanceRejected",
+  "oracleRejected",
+  "perpMaxPositionRejected",
+]);
+
 /** Status from the furthest leg reached. */
 export function loopStatus(l: {
   callbackTx: string | null;
@@ -98,14 +148,22 @@ export function loopStatus(l: {
   rejectReason: number | null;
   noopReason: number | null;
   fillSz: number | null;
-  reactiveTs: number;
+  reactiveTs: number | null;
+  callbackTs?: number | null;
+  orderStatus?: string | null;
   nowMs?: number;
 }): LoopStatus {
   if (l.callbackError) return "failed";
   if (l.rejectReason != null) return "rejected";
   if (l.noopReason != null) return "skipped";
   if (l.orderSz != null) {
-    if (l.fillSz == null) return "pending";
+    if (l.fillSz == null || l.fillSz <= 0) {
+      if (l.orderStatus && TERMINAL_UNFILLED.has(l.orderStatus)) return "missed";
+      const sentMs = l.callbackTs != null ? l.callbackTs * 1000 : null;
+      const age = sentMs != null ? (l.nowMs ?? Date.now()) - sentMs : 0;
+      if (age > LOST_ORDER_MS && (l.orderStatus == null || l.orderStatus === "unknownOid")) return "missed";
+      return "pending";
+    }
     const ordered = Number(BigInt(l.orderSz)) / 1e8;
     return l.fillSz + 1e-9 >= ordered ? "filled" : "partial";
   }
