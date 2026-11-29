@@ -45,7 +45,7 @@ Submission checklist: `docs/SUBMISSION.md`.
 3. HyperEVM callback tx on HyperEVMScan.
 4. HyperCore fill by `cloid` on [Hyperliquid explorer](https://app.hyperliquid.xyz/explorer).
 
-Addresses: `contracts/deployments/mainnet.json` (zeros until owner deploy).
+Addresses: `contracts/deployments/mainnet.json`. Mainnet: HedgeReactive `0xebd2696c575142Cabc228Ad8D54EaA8a331C747C` (Reactive), StrategyVault `0xB01fb15fb1675b2252eBaFe435009e79148373E5` (Base), HedgerFactory `0x5a7E7B6e2B5dFeAbB956854E85B6949824cd2895` (HyperEVM). Loop hashes in `docs/SUBMISSION.md`.
 
 ## Caps (v1)
 

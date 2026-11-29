@@ -68,3 +68,15 @@ Demo mode (`HH_DEMO=1`) seeds `hh_demo_*` schemas so the UI works before deploy.
 - [ ] Pause, close, Core→EVM withdraw
 - [ ] Lasna mirror hashes in `docs/SUBMISSION.md`
 - [ ] `bench` observer running; `docs/LATENCY.md` regenerated from live API
+
+## Mainnet notes (first deploy)
+
+Measured while deploying the live canary; addresses and hashes are in `docs/DEPLOYED.md`.
+
+- **Reactive RPC fee cap.** `mainnet-rpc.rnk.dev` rejects any tx whose `gasLimit × maxFeePerGas` exceeds 1 REACT. `DeployReactive` (~4.35M gas) needs `--with-gas-price 105gwei --priority-gas-price 1gwei`; base fee is 100 gwei.
+- **HyperEVM fees.** `forge create` / `forge script` need `--legacy` (the public RPC rejects `eth_feeHistory` ranges).
+- **HyperCore activation costs 1 USDC per account.** HYPE sent to `0x2222…2222` from a missing Core user sits in `evmEscrows` until the account is activated. Activate the deployer with `CoreDepositWallet.deposit(≥1.1 USDC, spot)`, then send `evmUserModify {usingBigBlocks:true}` (the Python SDK's `use_big_blocks`). The factory (~5.3M gas) then lands in the next big block; switch back afterwards. Each Hedger also pays 1 USDC out of its first `create` deposit.
+- **USDC Base → HyperEVM.** CCTP v2 standard transfer (`depositForBurn`, domain 19, `minFinalityThreshold` 2000, fee 0) took ~20 min; mint with `receiveMessage` on HyperEVM `0x81D40F21F12A8F0E3252Bccb954D722d4c464B64`.
+- **Callback gas overhead.** The HyperEVM callback proxy keeps ~185k of the requested `gasLimit` for itself; the target gets roughly `gasLimit − 185k`. The first H0 deploy used `PingReactive.CALLBACK_GAS = 200_000`, so callbacks were delivered but `pong` OOG'd (`CallbackFailure`). Source is now `300_000` (≥ 215k needed for a successful replay). Redeploy PingReactive before re-running H0. `HedgeReactive.CALLBACK_GAS = 500_000` is fine: `applyHedge` on REGISTER uses ~175k.
+- **REACT burn.** With one active strategy, `HedgeReactive` spends about 0.01 REACT per minute (Base pool swaps plus heartbeats), roughly 15 REACT/day. Top it up before it drains, or the contract goes into debt and stops reacting.
+- **Minimum hedge.** `MIN_ORDER_USD6` is $12 at the limit price, so the LP's ETH leg × `hedgeBps` has to be ≥ ~$12.5. The canary uses 0.0086 WETH with `hedgeBps` 10000.

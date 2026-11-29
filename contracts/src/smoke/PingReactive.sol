@@ -12,7 +12,8 @@ import { PingReceiver } from "./PingReceiver.sol";
 ///         callbacks, then unsubscribes itself.
 contract PingReactive is AbstractReactive {
     address internal constant CRON_SOURCE = 0x0000000000000000000000000000000000fffFfF;
-    uint64 public constant CALLBACK_GAS = 200_000;
+    // HyperEVM callback proxy keeps ~185k for itself; 200k left ~15k for pong and OOG'd.
+    uint64 public constant CALLBACK_GAS = 300_000;
 
     uint256 public immutable destChainId;
     uint256 public immutable cronTopic;
