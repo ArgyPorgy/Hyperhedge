@@ -86,13 +86,13 @@ export default function LoopsPage() {
         <CardHeader
           title="Feed"
           action={
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
               <Segmented label="Status" value={status} onChange={setStatus} options={STATUS_OPTS} />
               <Segmented label="Kind" value={kind} onChange={setKind} options={KIND_OPTS} />
             </div>
           }
         />
-        <div className="border-b border-border px-5 py-2">
+        <div className="border-b border-border px-4 py-2 sm:px-5">
           <LegLegend />
         </div>
         <LoopTimeline

@@ -32,7 +32,7 @@ export default function OverviewPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-lg font-semibold">Overview</h1>
         {o?.priceUsd != null ? (
           <span className="num text-sm text-text-2">
@@ -46,8 +46,8 @@ export default function OverviewPage() {
           <ErrorState error={overview.error} onRetry={() => overview.refetch()} />
         </Card>
       ) : (
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-border bg-border lg:grid-cols-5">
-          <div className="bg-surface-1 p-5">
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-border bg-border sm:grid-cols-2 lg:grid-cols-5">
+          <div className="min-w-0 bg-surface-1 p-4 sm:p-5">
             <Stat
               size="lg"
               label="Net delta"
@@ -56,7 +56,7 @@ export default function OverviewPage() {
               sub={o?.priceUsd != null ? fmtUsd((o?.netDeltaEth ?? 0) * o.priceUsd, { sign: true }) : undefined}
             />
           </div>
-          <div className="bg-surface-1 p-5">
+          <div className="min-w-0 bg-surface-1 p-4 sm:p-5">
             <Stat
               size="lg"
               label="Equity"
@@ -65,7 +65,7 @@ export default function OverviewPage() {
               sub={`Short ${fmtEth(o?.hedgedEth)} ETH`}
             />
           </div>
-          <div className="col-span-2 bg-surface-1 p-5 lg:col-span-1">
+          <div className="col-span-2 min-w-0 bg-surface-1 p-4 sm:p-5 lg:col-span-1">
             <span className="label">24h PnL</span>
             <div className="mt-2 grid grid-cols-3 gap-3 lg:grid-cols-1 lg:gap-1">
               {[
@@ -73,15 +73,15 @@ export default function OverviewPage() {
                 ["Hedge", hedgePnl],
                 ["Funding", o?.pnl24h.fundingUsd],
               ].map(([label, v]) => (
-                <div key={label as string} className="flex items-baseline justify-between gap-2">
+                <div key={label as string} className="flex min-w-0 items-baseline justify-between gap-2">
                   <span className="text-sm text-text-2">{label}</span>
                   <span
                     className={
                       tone(v as number) === "positive"
-                        ? "num text-sm text-positive"
+                        ? "num truncate text-sm text-positive"
                         : tone(v as number) === "negative"
-                          ? "num text-sm text-negative"
-                          : "num text-sm text-text"
+                          ? "num truncate text-sm text-negative"
+                          : "num truncate text-sm text-text"
                     }
                   >
                     {loading ? "—" : signed(v as number | null)}
@@ -90,7 +90,7 @@ export default function OverviewPage() {
               ))}
             </div>
           </div>
-          <div className="bg-surface-1 p-5">
+          <div className="min-w-0 bg-surface-1 p-4 sm:p-5">
             <Stat
               size="lg"
               label="Loops 24h"
@@ -99,7 +99,7 @@ export default function OverviewPage() {
               sub={o ? `p50 ${fmtMs(o.latency24h.p50)} · p95 ${fmtMs(o.latency24h.p95)}` : undefined}
             />
           </div>
-          <div className="bg-surface-1 p-5">
+          <div className="min-w-0 bg-surface-1 p-4 sm:p-5">
             <Stat
               size="lg"
               label="Open alerts"

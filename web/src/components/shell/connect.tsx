@@ -12,7 +12,7 @@ export function Connect() {
         if (!ready) return <div className="h-8 w-28" aria-hidden />;
         if (!account || !chain) {
           return (
-            <Button size="sm" variant="secondary" onClick={openConnectModal}>
+            <Button size="sm" variant="secondary" className="min-h-11 sm:min-h-0" onClick={openConnectModal}>
               <Wallet />
               Connect
             </Button>
@@ -20,15 +20,15 @@ export function Connect() {
         }
         if (chain.unsupported) {
           return (
-            <Button size="sm" variant="danger" onClick={openChainModal}>
+            <Button size="sm" variant="danger" className="min-h-11 sm:min-h-0" onClick={openChainModal}>
               Wrong network
             </Button>
           );
         }
         return (
-          <Button size="sm" variant="secondary" onClick={openAccountModal} className="num">
-            <span className="size-1.5 rounded-full bg-positive" />
-            {account.displayName}
+          <Button size="sm" variant="secondary" onClick={openAccountModal} className="num min-h-11 max-w-[42vw] sm:min-h-0 sm:max-w-none">
+            <span className="size-1.5 shrink-0 rounded-full bg-positive" />
+            <span className="truncate">{account.displayName}</span>
           </Button>
         );
       }}

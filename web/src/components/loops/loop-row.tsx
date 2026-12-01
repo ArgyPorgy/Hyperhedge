@@ -30,6 +30,39 @@ export const poolPx = (l: Pick<ApiLoop, "sqrtP">) =>
 
 const sz8 = (v: string | null) => (v == null ? null : Number(v) / 1e8);
 
+function HashTrail({ loop, showStrategy, done }: { loop: ApiLoop; showStrategy?: boolean; done: boolean }) {
+  const mirror = NETWORK === "mirror";
+  const hasOrder = loop.orderSz != null;
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+      {showStrategy ? (
+        <Link
+          href={`/s/${loop.strategyId}`}
+          onClick={(e) => e.stopPropagation()}
+          className="num mr-1 text-xs text-text-3 transition-ui hover:text-accent"
+        >
+          {shortHex(loop.strategyId, 6, 4)}
+        </Link>
+      ) : null}
+      <HashChip chainId={loop.originChainId} hash={loop.originTx} />
+      <HashChip chainId={NETWORK === "mirror" ? 5318007 : 1597} hash={loop.reactiveTx} waiting={!loop.reactiveTx} />
+      <HashChip
+        chainId={loop.callbackChainId ?? (mirror ? 84532 : 999)}
+        hash={loop.callbackTx}
+        waiting={!loop.callbackTx && !done}
+      />
+      {hasOrder || !done ? (
+        <HashChip
+          chainId={mirror ? 84532 : undefined}
+          venue={mirror ? undefined : "hypercore"}
+          hash={loop.fillHash}
+          waiting={!loop.fillHash && (loop.status === "pending" || (!loop.callbackTx && !done))}
+        />
+      ) : null}
+    </span>
+  );
+}
+
 export function LoopRow({
   loop,
   scaleMs,
@@ -46,47 +79,48 @@ export function LoopRow({
   }, [loop.id]);
 
   const px = poolPx(loop);
-  const hasOrder = loop.orderSz != null;
   const done = loop.status !== "pending";
-  const mirror = NETWORK === "mirror";
 
   return (
     <li className={cn("border-b border-border last:border-b-0", fresh && "animate-slide-in")}>
+      {/* Mobile card */}
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className={cn(LOOP_GRID, "min-h-10 w-full px-5 py-2 text-left transition-ui hover:bg-surface-2/60")}
+        className="flex w-full flex-col gap-2 px-4 py-3 text-left transition-ui hover:bg-surface-2/60 md:hidden"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="num text-sm text-text-2">#{loop.seq}</span>
+            <span className="truncate text-sm text-text-2">{kindLabel(loop.kind)}</span>
+            <span className="num text-sm text-text">{px != null ? fmtUsd(px) : "—"}</span>
+          </div>
+          <span className="flex shrink-0 items-center gap-2">
+            <LoopStatus loop={loop} />
+            <ChevronDown className={cn("size-4 text-text-3 transition-ui", open && "rotate-180")} />
+          </span>
+        </div>
+        <HashTrail loop={loop} showStrategy={showStrategy} done={done} />
+        <div className="flex items-center justify-between gap-3">
+          <span className="num text-xs text-text-3">Total {fmtMs(loop.legs.total)}</span>
+          <div className="w-24">
+            <LegBar loop={loop} scaleMs={scaleMs} />
+          </div>
+        </div>
+      </button>
+
+      {/* Desktop row */}
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className={cn(LOOP_GRID, "hidden min-h-10 w-full px-5 py-2 text-left transition-ui hover:bg-surface-2/60 md:grid")}
       >
         <span className="num text-sm text-text-2">#{loop.seq}</span>
         <span className="truncate text-sm text-text-2">{kindLabel(loop.kind)}</span>
         <span className="num text-sm text-text">{px != null ? fmtUsd(px) : "—"}</span>
-        <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-          {showStrategy ? (
-            <Link
-              href={`/s/${loop.strategyId}`}
-              onClick={(e) => e.stopPropagation()}
-              className="num mr-1 text-xs text-text-3 transition-ui hover:text-accent"
-            >
-              {shortHex(loop.strategyId, 6, 4)}
-            </Link>
-          ) : null}
-          <HashChip chainId={loop.originChainId} hash={loop.originTx} />
-          <HashChip chainId={NETWORK === "mirror" ? 5318007 : 1597} hash={loop.reactiveTx} waiting={!loop.reactiveTx} />
-          <HashChip
-            chainId={loop.callbackChainId ?? (mirror ? 84532 : 999)}
-            hash={loop.callbackTx}
-            waiting={!loop.callbackTx && !done}
-          />
-          {hasOrder || !done ? (
-            <HashChip
-              chainId={mirror ? 84532 : undefined}
-              venue={mirror ? undefined : "hypercore"}
-              hash={loop.fillHash}
-              waiting={!loop.fillHash && (loop.status === "pending" || (!loop.callbackTx && !done))}
-            />
-          ) : null}
-        </span>
+        <HashTrail loop={loop} showStrategy={showStrategy} done={done} />
         <span className="hidden xl:block">
           <LegBar loop={loop} scaleMs={scaleMs} />
         </span>
@@ -121,7 +155,7 @@ function LoopDetail({ loop }: { loop: ApiLoop }) {
   const divergence = px != null && loop.oraclePx != null ? ((loop.oraclePx - px) / px) * 10_000 : null;
   const heartbeat = loop.kind === HedgeKind.HEARTBEAT;
   return (
-    <div className="grid gap-x-10 gap-y-4 border-t border-border bg-bg/40 px-5 py-4 md:grid-cols-3">
+    <div className="grid gap-x-10 gap-y-4 border-t border-border bg-bg/40 px-4 py-4 sm:px-5 md:grid-cols-3">
       <div>
         <h3 className="label mb-1">Size</h3>
         <Cell label="Target short" value={fmtEth(sz8(loop.target))} sub="ETH" />
@@ -161,12 +195,12 @@ function LoopDetail({ loop }: { loop: ApiLoop }) {
         <button
           type="button"
           onClick={() => setRaw((r) => !r)}
-          className="text-sm text-text-3 transition-ui hover:text-text"
+          className="min-h-11 text-sm text-text-3 transition-ui hover:text-text sm:min-h-0"
         >
           {raw ? "Hide raw fields" : "Raw fields"}
         </button>
         {raw ? (
-          <pre className="num mt-2 max-h-72 overflow-auto rounded-control border border-border bg-bg p-3 text-xs text-text-2">
+          <pre className="num mt-2 max-h-72 overflow-auto rounded-control border border-border bg-bg p-3 text-xs break-hex text-text-2">
             {JSON.stringify(
               {
                 ...loop,

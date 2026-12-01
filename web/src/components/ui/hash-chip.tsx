@@ -90,11 +90,14 @@ export function CopyText({ value, display, className }: { value: string; display
           setTimeout(() => setDone(false), 1_200);
         });
       }}
-      className={cn("num inline-flex items-center gap-1.5 text-text-2 transition-ui hover:text-text", className)}
+      className={cn(
+        "num inline-flex min-h-11 max-w-full items-center gap-1.5 truncate text-text-2 transition-ui hover:text-text sm:min-h-0",
+        className,
+      )}
       title={value}
     >
-      {display ?? shortHex(value, 6, 4)}
-      {done ? <Check className="size-3 text-positive" /> : <Copy className="size-3 text-text-3" />}
+      <span className="truncate">{display ?? shortHex(value, 6, 4)}</span>
+      {done ? <Check className="size-3 shrink-0 text-positive" /> : <Copy className="size-3 shrink-0 text-text-3" />}
     </button>
   );
 }

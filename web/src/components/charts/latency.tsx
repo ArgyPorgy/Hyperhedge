@@ -37,7 +37,7 @@ function Histogram({
   };
 
   return (
-    <svg width={width} height={height} role="img" aria-label="Latency histogram">
+    <svg width={width} height={height} role="img" aria-label="Latency histogram" className="max-w-full overflow-visible">
       <g transform={`translate(${MARGIN.left},${MARGIN.top})`}>
         {bins.map((b, i) => {
           const bw = x.bandwidth();
@@ -53,15 +53,17 @@ function Histogram({
                 fillOpacity={b.count === 0 ? 0.15 : 0.85}
                 rx={2}
               />
-              <text
-                x={(x(String(i)) ?? 0) + bw / 2}
-                y={innerH + 14}
-                textAnchor="middle"
-                className="fill-text-3"
-                style={{ fontSize: 10, fontFamily: "var(--font-mono)" }}
-              >
-                {label(b)}
-              </text>
+              {width >= 360 ? (
+                <text
+                  x={(x(String(i)) ?? 0) + bw / 2}
+                  y={innerH + 14}
+                  textAnchor="middle"
+                  className="fill-text-3"
+                  style={{ fontSize: width < 420 ? 9 : 10, fontFamily: "var(--font-mono)" }}
+                >
+                  {label(b)}
+                </text>
+              ) : null}
             </g>
           );
         })}
@@ -72,13 +74,32 @@ function Histogram({
 
 function LegRow({ name, s }: { name: string; s: LegStats }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1.4fr)_64px_72px_72px_72px] items-center gap-3 border-b border-border py-2 last:border-0">
-      <span className="truncate text-sm text-text-2">{name}</span>
-      <span className="num text-right text-sm text-text-3">{s.n}</span>
-      <span className="num text-right text-sm text-text">{fmtMs(s.p50)}</span>
-      <span className="num text-right text-sm text-text">{fmtMs(s.p95)}</span>
-      <span className="num text-right text-sm text-text-2">{fmtMs(s.max)}</span>
-    </div>
+    <>
+      <div className="flex flex-col gap-1 border-b border-border py-2 last:border-0 sm:hidden">
+        <span className="truncate text-sm text-text-2">{name}</span>
+        <div className="grid grid-cols-4 gap-2 text-xs text-text-3">
+          <span>
+            n <span className="num text-text">{s.n}</span>
+          </span>
+          <span className="text-right">
+            p50 <span className="num text-text">{fmtMs(s.p50)}</span>
+          </span>
+          <span className="text-right">
+            p95 <span className="num text-text">{fmtMs(s.p95)}</span>
+          </span>
+          <span className="text-right">
+            max <span className="num text-text-2">{fmtMs(s.max)}</span>
+          </span>
+        </div>
+      </div>
+      <div className="hidden grid-cols-[minmax(0,1.4fr)_64px_72px_72px_72px] items-center gap-3 border-b border-border py-2 last:border-0 sm:grid">
+        <span className="truncate text-sm text-text-2">{name}</span>
+        <span className="num text-right text-sm text-text-3">{s.n}</span>
+        <span className="num text-right text-sm text-text">{fmtMs(s.p50)}</span>
+        <span className="num text-right text-sm text-text">{fmtMs(s.p95)}</span>
+        <span className="num text-right text-sm text-text-2">{fmtMs(s.max)}</span>
+      </div>
+    </>
   );
 }
 
@@ -89,15 +110,15 @@ export function LatencyPanel({ stats, className }: { stats: ApiLoopStats; classN
 
   return (
     <div className={cn("flex flex-col gap-5", className)}>
-      <div className="h-44 w-full">
+      <div className="h-44 w-full min-w-0">
         <ParentSize>
           {({ width, height }: { width: number; height: number }) =>
             width > 0 && height > 0 ? <Histogram stats={stats} width={width} height={height} /> : null
           }
         </ParentSize>
       </div>
-      <div>
-        <div className="grid grid-cols-[minmax(0,1.4fr)_64px_72px_72px_72px] items-center gap-3 border-b border-border pb-2 text-xs text-text-3">
+      <div className="min-w-0">
+        <div className="hidden grid-cols-[minmax(0,1.4fr)_64px_72px_72px_72px] items-center gap-3 border-b border-border pb-2 text-xs text-text-3 sm:grid">
           <span>Leg</span>
           <span className="text-right">n</span>
           <span className="text-right">p50</span>

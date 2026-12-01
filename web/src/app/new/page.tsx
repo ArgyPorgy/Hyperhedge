@@ -7,6 +7,7 @@ import {
   chainName,
   isDeployed,
   predictHedger,
+  shortHex,
   strategyId,
 } from "@hyperhedge/shared";
 import {
@@ -25,7 +26,7 @@ import { PriceChart } from "@/components/charts/price";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Field, Input, Slider, Toggle } from "@/components/ui/field";
-import { HashChip } from "@/components/ui/hash-chip";
+import { CopyText, HashChip } from "@/components/ui/hash-chip";
 import { Row } from "@/components/ui/stat";
 import { Banner, Empty } from "@/components/ui/states";
 import { useMarket } from "@/lib/api";
@@ -351,7 +352,7 @@ export default function NewStrategyPage() {
               if (i < step && validate(i)) setStep(i);
             }}
             className={cn(
-              "flex h-9 flex-1 items-center justify-center rounded-control text-sm transition-ui",
+              "flex min-h-11 flex-1 items-center justify-center rounded-control px-1 text-xs transition-ui sm:min-h-9 sm:text-sm",
               i === step
                 ? "bg-accent/15 text-accent"
                 : i < step
@@ -359,7 +360,7 @@ export default function NewStrategyPage() {
                   : "bg-surface-1 text-text-3",
             )}
           >
-            {label}
+            <span className="truncate">{label}</span>
           </button>
         ))}
       </div>
@@ -377,8 +378,14 @@ export default function NewStrategyPage() {
           <div className="flex flex-col gap-4 px-5 py-5">
             <Row label="Pair" value="WETH / USDC" />
             <Row label="Fee" value="0.05%" />
-            <Row label="Pool" value={<span className="num text-sm">{CFG.pool}</span>} />
-            <Row label="NPM" value={<span className="num text-sm">{CFG.npm}</span>} />
+            <Row
+              label="Pool"
+              value={<CopyText value={CFG.pool} display={shortHex(CFG.pool, 6, 4)} className="text-sm" />}
+            />
+            <Row
+              label="NPM"
+              value={<CopyText value={CFG.npm} display={shortHex(CFG.npm, 6, 4)} className="text-sm" />}
+            />
             <Row
               label="Price"
               value={market.data?.priceUsd != null ? `$${market.data.priceUsd.toFixed(2)}` : "—"}
@@ -413,10 +420,23 @@ export default function NewStrategyPage() {
                     <Row label="Tick lower" value={String(posMeta[5])} />
                     <Row label="Tick upper" value={String(posMeta[6])} />
                     <Row label="Liquidity" value={posMeta[7].toString()} />
-                    <Row label="Owner" value={<span className="num text-sm">{position.data?.owner}</span>} />
+                    <Row
+                      label="Owner"
+                      value={
+                        position.data?.owner ? (
+                          <CopyText
+                            value={position.data.owner}
+                            display={shortHex(position.data.owner, 6, 4)}
+                            className="text-sm"
+                          />
+                        ) : (
+                          "—"
+                        )
+                      }
+                    />
                   </div>
                 ) : null}
-                <div className="h-[220px] overflow-hidden rounded-control border border-border">
+                <div className="h-[200px] min-w-0 overflow-hidden rounded-control border border-border sm:h-[220px]">
                   {marketSeries.price.length ? (
                     <PriceChart series={marketSeries} rangeLow={null} rangeHigh={null} />
                   ) : (
@@ -505,8 +525,16 @@ export default function NewStrategyPage() {
                 suffix="USDC"
               />
             </Field>
-            <Row label="Predicted Hedger" value={<span className="num text-sm">{hedger ?? "—"}</span>} />
-            <Row label="Strategy id" value={<span className="num text-sm">{id ?? "—"}</span>} />
+            <Row
+              label="Predicted Hedger"
+              value={
+                hedger ? <CopyText value={hedger} display={shortHex(hedger, 6, 4)} className="text-sm" /> : "—"
+              }
+            />
+            <Row
+              label="Strategy id"
+              value={id ? <CopyText value={id} display={shortHex(id, 6, 4)} className="text-sm" /> : "—"}
+            />
             <p className="text-sm text-text-3">
               Margin is deposited on {destLabel} into the Hedger via the factory. Cap is $50 for the hackathon.
             </p>
@@ -523,7 +551,10 @@ export default function NewStrategyPage() {
               <Row label="Ratio" value={`${(hedgeBps / 100).toFixed(0)}%`} />
               <Row label="Band" value={`${bandEth} ETH`} />
               <Row label="Margin" value={`${marginUsdc} USDC`} />
-              <Row label="Strategy id" value={<span className="num text-xs">{id ?? "—"}</span>} />
+              <Row
+                label="Strategy id"
+                value={id ? <CopyText value={id} display={shortHex(id, 6, 4)} className="text-xs" /> : "—"}
+              />
             </div>
             {txError ? <Banner tone="negative">{txError}</Banner> : null}
             {!isConnected ? (
@@ -533,7 +564,7 @@ export default function NewStrategyPage() {
                 {txSteps.map((s) => {
                   const hash = done[s.id];
                   return (
-                    <li key={s.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                    <li key={s.id} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                       <div className="flex min-w-0 flex-col gap-1">
                         <span className="text-sm text-text">{s.label}</span>
                         {hash ? <HashChip chainId={s.chainId} hash={hash} /> : null}
@@ -542,6 +573,7 @@ export default function NewStrategyPage() {
                         size="sm"
                         variant={hash ? "ghost" : "primary"}
                         chain={s.chain}
+                        className="w-full sm:w-auto"
                         disabled={!!txBusy || !!hash || !vaultOk || !factoryOk}
                         onClick={() => runStep(s)}
                       >

@@ -45,9 +45,9 @@ export function DeltaGauge({
           style={{ left: `${pct}%` }}
         />
       </div>
-      <div className="flex justify-between text-xs text-text-3">
+      <div className="flex flex-col gap-1 text-xs text-text-3 sm:flex-row sm:justify-between">
         <span className="num">−{fmtEth(bandEth)} band</span>
-        <span className="num">
+        <span className="num truncate">
           Short {fmtEth(hedgeEth)} · Target {fmtEth(targetEth)}
         </span>
         <span className="num">+{fmtEth(bandEth)} band</span>

@@ -38,11 +38,11 @@ export function LegBar({ loop, scaleMs, className }: { loop: ApiLoop; scaleMs: n
 
 export function LegLegend() {
   return (
-    <div className="flex items-center gap-4 text-xs text-text-3">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-text-3">
       {SEGMENTS.map((s) => (
         <span key={s.key} className="flex items-center gap-1.5">
-          <span className={cn("h-1.5 w-3 rounded-full", s.className)} />
-          {s.label}
+          <span className={cn("h-1.5 w-3 shrink-0 rounded-full", s.className)} />
+          <span className="truncate">{s.label}</span>
         </span>
       ))}
     </div>

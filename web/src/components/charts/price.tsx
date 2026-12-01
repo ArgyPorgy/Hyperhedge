@@ -168,5 +168,5 @@ export function PriceChart({
     markersRef.current.setMarkers(unique);
   }, [loops]);
 
-  return <div ref={wrap} className="h-[280px] w-full" />;
+  return <div ref={wrap} className="h-[220px] w-full min-w-0 overflow-hidden sm:h-[280px]" />;
 }

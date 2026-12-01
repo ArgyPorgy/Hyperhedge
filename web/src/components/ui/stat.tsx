@@ -45,9 +45,9 @@ export function Stat({
 /** Label/value row for dense panels. */
 export function Row({ label, value, className }: { label: ReactNode; value: ReactNode; className?: string }) {
   return (
-    <div className={cn("flex h-8 items-center justify-between gap-4", className)}>
-      <span className="text-sm text-text-2">{label}</span>
-      <span className="num truncate text-sm text-text">{value}</span>
+    <div className={cn("flex min-h-8 items-center justify-between gap-3 py-1", className)}>
+      <span className="shrink-0 text-sm text-text-2">{label}</span>
+      <span className="num min-w-0 truncate text-right text-sm text-text">{value}</span>
     </div>
   );
 }

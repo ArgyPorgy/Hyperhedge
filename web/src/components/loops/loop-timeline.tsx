@@ -17,7 +17,7 @@ function scaleFor(loops: ApiLoop[]) {
 
 export function LoopHeader({ showStrategy }: { showStrategy?: boolean }) {
   return (
-    <div className={cn(LOOP_GRID, "h-9 border-b border-border px-5 text-xs text-text-3")}>
+    <div className={cn(LOOP_GRID, "hidden h-9 border-b border-border px-5 text-xs text-text-3 md:grid")}>
       <span>Seq</span>
       <span>Trigger</span>
       <span>Pool px</span>

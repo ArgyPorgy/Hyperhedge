@@ -1,5 +1,6 @@
 import { connectorsForWallets } from "@rainbow-me/rainbowkit";
 import {
+  coinbaseWallet,
   injectedWallet,
   metaMaskWallet,
   rabbyWallet,
@@ -10,13 +11,19 @@ import { base, baseSepolia, hyperEvm } from "@hyperhedge/shared";
 import { createConfig, http } from "wagmi";
 import { NETWORK, RPC, WC_PROJECT_ID } from "./env";
 
-// Coinbase's connector pulls @x402 payment SDKs that are unused here; keep the wallet list to MetaMask/Rabby/injected.
-const connectors = connectorsForWallets(
-  WC_PROJECT_ID
-    ? [{ groupName: "Wallets", wallets: [metaMaskWallet, rabbyWallet, rainbowWallet, walletConnectWallet] }]
-    : [{ groupName: "Browser wallets", wallets: [injectedWallet, rabbyWallet, metaMaskWallet] }],
-  { appName: "HyperHedge", projectId: WC_PROJECT_ID || "unset" },
-);
+/**
+ * WalletConnect project id enables mobile deep links (MetaMask / Rainbow / WalletConnect QR).
+ * Without NEXT_PUBLIC_WC_PROJECT_ID we keep injected + Coinbase + Rabby so desktop and in-app
+ * browsers still connect; WC-backed wallets are omitted.
+ */
+const wallets = WC_PROJECT_ID
+  ? [injectedWallet, metaMaskWallet, rainbowWallet, coinbaseWallet, rabbyWallet, walletConnectWallet]
+  : [injectedWallet, coinbaseWallet, rabbyWallet, metaMaskWallet];
+
+const connectors = connectorsForWallets([{ groupName: "Wallets", wallets }], {
+  appName: "HyperHedge",
+  projectId: WC_PROJECT_ID || "00000000000000000000000000000000",
+});
 
 export const wagmiConfig =
   NETWORK === "mainnet"

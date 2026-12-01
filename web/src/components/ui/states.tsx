@@ -51,14 +51,14 @@ export function Banner({
     <div
       role="status"
       className={cn(
-        "flex min-h-10 items-center justify-between gap-4 rounded-control border px-4 py-2 text-sm",
+        "flex min-h-10 flex-col items-start justify-between gap-2 rounded-control border px-4 py-2 text-sm sm:flex-row sm:items-center sm:gap-4",
         tone === "warning" && "border-warning/30 bg-warning/5 text-warning",
         tone === "negative" && "border-negative/30 bg-negative/5 text-negative",
         tone === "accent" && "border-accent/30 bg-accent/5 text-accent",
         tone === "neutral" && "border-border bg-surface-1 text-text-2",
       )}
     >
-      <div className="flex min-w-0 items-center gap-2">{children}</div>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div>
       {action}
     </div>
   );

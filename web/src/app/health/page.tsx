@@ -127,35 +127,60 @@ export default function HealthPage() {
         {h.hedgers.length === 0 ? (
           <Empty title="No Hedgers." />
         ) : (
-          <div className="overflow-x-auto">
-            <div className="min-w-[720px]">
-              <div className="grid h-9 grid-cols-[minmax(0,1.4fr)_minmax(0,1.4fr)_100px_100px_100px] items-center gap-4 border-b border-border px-5 text-xs text-text-3">
-                <span>Hedger</span>
-                <span>Strategy</span>
-                <span className="text-right">Balance</span>
-                <span className="text-right">Debt</span>
-                <span className="text-right">Runway</span>
-              </div>
-              <ul>
-                {h.hedgers.map((x) => (
-                  <li
-                    key={x.address}
-                    className="grid h-10 grid-cols-[minmax(0,1.4fr)_minmax(0,1.4fr)_100px_100px_100px] items-center gap-4 border-b border-border px-5 last:border-0"
-                  >
+          <>
+            <ul className="divide-y divide-border md:hidden">
+              {h.hedgers.map((x) => (
+                <li key={x.address} className="flex flex-col gap-2 px-4 py-3">
+                  <div className="flex items-center justify-between gap-3">
                     <span className="num truncate text-sm text-text">{shortHex(x.address, 8, 6)}</span>
-                    <Link href={`/s/${x.strategyId}`} className="num truncate text-sm text-text-2 hover:text-accent">
-                      {shortHex(x.strategyId, 8, 6)}
-                    </Link>
-                    <span className="num text-right text-sm">{wei(x.balance)?.toFixed(4) ?? "—"}</span>
-                    <span className="num text-right text-sm">{wei(x.proxyDebt)?.toFixed(4) ?? "—"}</span>
-                    <span className="num text-right text-sm">
+                    <span className="num shrink-0 text-sm text-text-2">
                       {x.runwayDays == null ? "—" : `${x.runwayDays.toFixed(1)} d`}
                     </span>
-                  </li>
-                ))}
-              </ul>
+                  </div>
+                  <Link href={`/s/${x.strategyId}`} className="num truncate text-sm text-text-2 hover:text-accent">
+                    {shortHex(x.strategyId, 8, 6)}
+                  </Link>
+                  <div className="flex justify-between gap-3 text-sm">
+                    <span className="text-text-3">
+                      Bal <span className="num text-text">{wei(x.balance)?.toFixed(4) ?? "—"}</span>
+                    </span>
+                    <span className="text-text-3">
+                      Debt <span className="num text-text">{wei(x.proxyDebt)?.toFixed(4) ?? "—"}</span>
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden scroll-x md:block">
+              <div className="min-w-[720px]">
+                <div className="grid h-9 grid-cols-[minmax(0,1.4fr)_minmax(0,1.4fr)_100px_100px_100px] items-center gap-4 border-b border-border px-5 text-xs text-text-3">
+                  <span>Hedger</span>
+                  <span>Strategy</span>
+                  <span className="text-right">Balance</span>
+                  <span className="text-right">Debt</span>
+                  <span className="text-right">Runway</span>
+                </div>
+                <ul>
+                  {h.hedgers.map((x) => (
+                    <li
+                      key={x.address}
+                      className="grid h-10 grid-cols-[minmax(0,1.4fr)_minmax(0,1.4fr)_100px_100px_100px] items-center gap-4 border-b border-border px-5 last:border-0"
+                    >
+                      <span className="num truncate text-sm text-text">{shortHex(x.address, 8, 6)}</span>
+                      <Link href={`/s/${x.strategyId}`} className="num truncate text-sm text-text-2 hover:text-accent">
+                        {shortHex(x.strategyId, 8, 6)}
+                      </Link>
+                      <span className="num text-right text-sm">{wei(x.balance)?.toFixed(4) ?? "—"}</span>
+                      <span className="num text-right text-sm">{wei(x.proxyDebt)?.toFixed(4) ?? "—"}</span>
+                      <span className="num text-right text-sm">
+                        {x.runwayDays == null ? "—" : `${x.runwayDays.toFixed(1)} d`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
-          </div>
+          </>
         )}
       </Card>
 

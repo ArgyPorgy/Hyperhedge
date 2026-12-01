@@ -46,5 +46,5 @@ export function StatusBanners() {
     );
   }
   if (items.length === 0) return null;
-  return <div className="mx-auto flex max-w-[1240px] flex-col gap-2 px-6 pt-4">{items}</div>;
+  return <div className="mx-auto flex max-w-[1240px] flex-col gap-2 px-4 pt-4 sm:px-6">{items}</div>;
 }

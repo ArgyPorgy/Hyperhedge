@@ -49,9 +49,12 @@ export default function ActivityPage() {
           <div>
             <ul className="divide-y divide-border">
               {items.map((a) => (
-                <li key={a.id} className="grid min-h-12 grid-cols-[140px_minmax(0,1.4fr)_minmax(0,1fr)_120px] items-center gap-4 px-5 py-2">
-                  <span className="num text-xs text-text-3">{fmtAgo(a.ts * 1000)}</span>
-                  <span className="truncate text-sm text-text">{ACTION_LABEL[a.action] ?? a.action}</span>
+                <li key={a.id} className="flex flex-col gap-2 px-4 py-3 sm:grid sm:min-h-12 sm:grid-cols-[120px_minmax(0,1.4fr)_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5 sm:py-2">
+                  <div className="flex items-center justify-between gap-2 sm:contents">
+                    <span className="num text-xs text-text-3">{fmtAgo(a.ts * 1000)}</span>
+                    <span className="truncate text-sm text-text sm:hidden">{ACTION_LABEL[a.action] ?? a.action}</span>
+                  </div>
+                  <span className="hidden truncate text-sm text-text sm:block">{ACTION_LABEL[a.action] ?? a.action}</span>
                   <span className="min-w-0">
                     {a.strategyId ? (
                       <Link href={`/s/${a.strategyId}`} className="num text-sm text-text-2 hover:text-accent">
@@ -61,10 +64,11 @@ export default function ActivityPage() {
                       <span className="text-sm text-text-3">—</span>
                     )}
                   </span>
-                  <span className="justify-self-end">
+                  <span className="flex flex-wrap items-center gap-2 sm:justify-self-end">
                     <HashChip chainId={a.chainId} hash={a.txHash} />
+                    <span className="text-xs text-text-3 sm:hidden">{chainName(a.chainId)}</span>
                   </span>
-                  <span className="col-span-full -mt-1 mb-1 text-xs text-text-3">{chainName(a.chainId)}</span>
+                  <span className="col-span-full hidden text-xs text-text-3 sm:block">{chainName(a.chainId)}</span>
                 </li>
               ))}
             </ul>

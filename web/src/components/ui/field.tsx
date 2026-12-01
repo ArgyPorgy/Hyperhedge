@@ -84,12 +84,12 @@ export function Slider({
       step={step}
       aria-label={label}
       onValueChange={(v) => onChange(v[0] ?? value)}
-      className="relative flex h-5 w-full touch-none select-none items-center"
+      className="relative flex h-11 w-full touch-none select-none items-center sm:h-5"
     >
       <RSlider.Track className="relative h-1 grow rounded-full bg-surface-2">
         <RSlider.Range className="absolute h-full rounded-full bg-accent" />
       </RSlider.Track>
-      <RSlider.Thumb className="block size-4 rounded-full border-2 border-accent bg-bg transition-ui hover:scale-110 focus-visible:outline-none" />
+      <RSlider.Thumb className="block size-5 rounded-full border-2 border-accent bg-bg transition-ui hover:scale-110 focus-visible:outline-none sm:size-4" />
     </RSlider.Root>
   );
 }
@@ -116,9 +116,9 @@ export function Toggle({
         id={id}
         checked={checked}
         onCheckedChange={onChange}
-        className="relative h-5 w-9 shrink-0 rounded-full border border-border-strong bg-surface-2 transition-ui data-[state=checked]:border-accent data-[state=checked]:bg-accent/20"
+        className="relative h-7 w-11 shrink-0 rounded-full border border-border-strong bg-surface-2 transition-ui data-[state=checked]:border-accent data-[state=checked]:bg-accent/20 sm:h-5 sm:w-9"
       >
-        <RSwitch.Thumb className="block size-3.5 translate-x-0.5 rounded-full bg-text-2 transition-ui data-[state=checked]:translate-x-[18px] data-[state=checked]:bg-accent" />
+        <RSwitch.Thumb className="block size-5 translate-x-0.5 rounded-full bg-text-2 transition-ui data-[state=checked]:translate-x-[22px] data-[state=checked]:bg-accent sm:size-3.5 sm:data-[state=checked]:translate-x-[18px]" />
       </RSwitch.Root>
     </div>
   );

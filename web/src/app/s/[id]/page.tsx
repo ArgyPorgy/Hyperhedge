@@ -70,7 +70,11 @@ export default function StrategyPage({ params }: { params: Promise<{ id: string 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="num text-lg font-semibold">{shortHex(s.id, 10, 8)}</h1>
+            <h1 className="num max-w-full truncate text-lg font-semibold">
+              <span className="sm:hidden">{shortHex(s.id, 6, 4)}</span>
+              <span className="hidden sm:inline">{shortHex(s.id, 10, 8)}</span>
+            </h1>
+            <CopyText value={s.id} display="Copy id" className="text-xs sm:min-h-0" />
             <Pill tone={badge.tone}>{badge.label}</Pill>
             {s.guardianLocked ? <Pill tone="warning">Guardian</Pill> : null}
           </div>
@@ -113,9 +117,9 @@ export default function StrategyPage({ params }: { params: Promise<{ id: string 
           title="Price"
           meta={s.delta.priceUsd != null ? fmtUsd(s.delta.priceUsd) : undefined}
         />
-        <div className="px-5 pb-5">
+        <div className="min-w-0 px-4 pb-4 sm:px-5 sm:pb-5">
           {series.isPending ? (
-            <Skeleton className="h-[280px] w-full" />
+            <Skeleton className="h-[220px] w-full sm:h-[280px]" />
           ) : series.isError || !series.data ? (
             <ErrorState error={series.error} onRetry={() => series.refetch()} />
           ) : series.data.price.length === 0 ? (

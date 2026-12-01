@@ -61,7 +61,12 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={client}>
-        <RainbowKitProvider theme={theme} modalSize="compact" appInfo={{ appName: "HyperHedge" }}>
+        <RainbowKitProvider
+          theme={theme}
+          modalSize="compact"
+          coolMode={false}
+          appInfo={{ appName: "HyperHedge", learnMoreUrl: undefined }}
+        >
           <Tooltip.Provider delayDuration={300}>
             <LiveProvider>{children}</LiveProvider>
           </Tooltip.Provider>
