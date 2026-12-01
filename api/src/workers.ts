@@ -314,8 +314,8 @@ export class Workers {
       // One history point per minute for the equity and position charts.
       await this.db.query(
         `INSERT INTO ${a}.account_history (hedger, time_ms, account_value, szi)
-         SELECT $1, $2, $3, $4
-         WHERE NOT EXISTS (SELECT 1 FROM ${a}.account_history WHERE hedger = $1 AND time_ms > $2 - 60000)`,
+         SELECT $1::text, $2::bigint, $3::double precision, $4::double precision
+         WHERE NOT EXISTS (SELECT 1 FROM ${a}.account_history WHERE hedger = $1::text AND time_ms > $2::bigint - 60000)`,
         [r.hedger, r.timeMs, r.accountValue, r.szi],
       );
       this.bus.publish({

@@ -23,7 +23,16 @@ const start = (key: string): number | "latest" => {
   const v = process.env[`HH_START_BLOCK_${key}`];
   return v ? Number(v) : "latest";
 };
-const rpc = (chainId: number, fallback: string) => process.env[`PONDER_RPC_URL_${chainId}`] || fallback;
+// PONDER_RPC_URL_<chainId> may list several comma-separated endpoints; Ponder load-balances across them.
+const rpc = (chainId: number, fallback: string): string | string[] => {
+  const urls = (process.env[`PONDER_RPC_URL_${chainId}`] || fallback)
+    .split(",")
+    .map((u) => u.trim())
+    .filter(Boolean);
+  return urls.length === 1 ? (urls[0] as string) : urls;
+};
+// eth_getLogs block range for the destination chain. Free HyperEVM RPC plans cap it (e.g. 5 blocks).
+const destLogsRange = Number(process.env.HH_DEST_LOGS_RANGE ?? 1000);
 const indexSwaps = (process.env.HH_INDEX_SWAPS ?? (mirror ? "1" : "0")) === "1";
 
 const ids = mirror
@@ -65,12 +74,17 @@ export default createConfig({
     ...(mirror
       ? {}
       : {
-          dest: { id: ids.dest, rpc: rpc(ids.dest, rpcs.dest), reorgWindow: 0, ethGetLogsBlockRange: 1000 },
+          dest: {
+            id: ids.dest,
+            rpc: rpc(ids.dest, rpcs.dest),
+            reorgWindow: 0,
+            ethGetLogsBlockRange: destLogsRange,
+          },
         }),
   } as {
-    origin: { id: number; rpc: string };
-    reactive: { id: number; rpc: string; reorgWindow?: number };
-    dest: { id: number; rpc: string; reorgWindow?: number; ethGetLogsBlockRange?: number };
+    origin: { id: number; rpc: string | string[] };
+    reactive: { id: number; rpc: string | string[]; reorgWindow?: number };
+    dest: { id: number; rpc: string | string[]; reorgWindow?: number; ethGetLogsBlockRange?: number };
   },
   contracts: {
     StrategyVault: {
