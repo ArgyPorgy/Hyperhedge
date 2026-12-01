@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Configuration } from "webpack";
+
+// webpack types without a direct webpack dependency (Next bundles its own copy).
+type Configuration = Parameters<NonNullable<NextConfig["webpack"]>>[0];
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const empty = path.join(root, "src/lib/empty-module.js");
