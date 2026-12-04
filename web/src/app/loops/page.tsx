@@ -40,15 +40,18 @@ const KIND_OPTS = [
 ];
 
 export default function LoopsPage() {
-  const [window, setWindow] = useState<(typeof WINDOWS)[number]["value"]>("24h");
+  const [window, setWindow] = useState<(typeof WINDOWS)[number]["value"]>("7d");
   const [status, setStatus] = useState<"" | LoopStatus>("");
   const [kind, setKind] = useState("");
   const stats = useLoopStats(window);
-  const success = useMemo(() => {
+  // A skipped loop means the hedge was already inside its band, so nothing was due. Only loops that
+  // needed an order count toward the success rate.
+  const { success, skipped } = useMemo(() => {
     const by = stats.data?.byStatus ?? {};
     const filled = (by.filled ?? 0) + (by.partial ?? 0);
-    const denom = Object.values(by).reduce((a, b) => a + b, 0);
-    return denom === 0 ? null : filled / denom;
+    const skippedN = by.skipped ?? 0;
+    const acted = Object.values(by).reduce((a, b) => a + b, 0) - skippedN;
+    return { success: acted <= 0 ? null : filled / acted, skipped: skippedN };
   }, [stats.data]);
 
   return (
@@ -73,7 +76,12 @@ export default function LoopsPage() {
 
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-border bg-border md:grid-cols-4">
         <div className="bg-surface-1 p-5">
-          <Stat label="Success rate" loading={stats.isPending} value={success == null ? "—" : `${(success * 100).toFixed(0)}%`} />
+          <Stat
+            label="Success rate"
+            loading={stats.isPending}
+            value={success == null ? "—" : `${(success * 100).toFixed(0)}%`}
+            sub={skipped > 0 ? `${skipped} skipped, hedge already in band` : undefined}
+          />
         </div>
         {(["filled", "rejected", "missed"] as const).map((k) => (
           <div key={k} className="bg-surface-1 p-5">
