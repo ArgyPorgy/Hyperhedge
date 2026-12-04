@@ -122,10 +122,6 @@
   canvas {
     max-width: 100%;
   }
-  /* RainbowKit modal: keep usable on narrow phones. */
-  [data-rk] [role="dialog"] {
-    max-width: min(100vw - 24px, 480px) !important;
-  }
 }
 
 @utility num {
