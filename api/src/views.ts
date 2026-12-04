@@ -22,7 +22,7 @@ import { type Db, ponderReady } from "./db";
 import type { Env } from "./env";
 import { queryLoops } from "./loops";
 import { queryStrategies } from "./strategies";
-import { hedgerKey, runwayInput } from "./workers";
+import { hedgerKey, REACT_BURN_WINDOW_MS, runwayInput } from "./workers";
 
 /** Indexer considered delayed when any chain's last indexed block is older than this. */
 const INDEXER_DELAY_S = 90;
@@ -153,6 +153,7 @@ export async function health(db: Db, env: Env, nowMs = Date.now()): Promise<ApiH
     env.apiSchema,
     ["react:balance", "react:reserves"],
     "react:debt",
+    REACT_BURN_WINDOW_MS,
   );
   let state = { callbacks_paused: false, blacklisted: false };
   let subscriptions = 0;

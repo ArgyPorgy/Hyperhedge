@@ -25,6 +25,9 @@ interface HedgerRow {
 }
 
 const RECENT_LOOPS_S = 15 * 60;
+/** The Reactive contract's burn tracks swap volume, so measure it over a short, recent window. */
+export const REACT_BURN_WINDOW_MS = 6 * 3_600_000;
+
 const SAMPLE_KEYS = {
   reactBalance: "react:balance",
   reactReserves: "react:reserves",
@@ -488,6 +491,7 @@ export class Workers {
           a,
           [SAMPLE_KEYS.reactBalance, SAMPLE_KEYS.reactReserves],
           SAMPLE_KEYS.reactDebt,
+          REACT_BURN_WINDOW_MS,
         )
       : null;
     const hedgers = [];
@@ -661,38 +665,48 @@ export class Workers {
   }
 }
 
-/** Spendable balance and measured burn from chain samples: sums decreases between samples over seven days. */
-export async function runwayInput(db: Db, schema: string, balanceKeys: string[], debtKey: string) {
-  const since = Date.now() - 7 * 86_400_000;
+/**
+ * Spendable balance and measured burn from chain samples: sums decreases between samples inside the window.
+ * Halted (in-debt) intervals do not count toward the rate, so a halt or a top-up does not dilute it.
+ */
+export async function runwayInput(
+  db: Db,
+  schema: string,
+  balanceKeys: string[],
+  debtKey: string,
+  windowMs = 7 * 86_400_000,
+) {
+  const since = Date.now() - windowMs;
   const { rows } = await db.query<{ key: string; time_ms: string; value: string }>(
     `SELECT key, time_ms::text, value FROM ${schema}.chain_sample
      WHERE key = ANY($1::text[]) AND time_ms >= $2 ORDER BY time_ms`,
     [[...balanceKeys, debtKey], since],
   );
   if (rows.length === 0) return null;
-  const byTime = new Map<string, Map<string, bigint>>();
+  // Each key is sampled with its own timestamp, so carry the latest known value of every key forward.
+  const cur = new Map<string, bigint>();
+  const points: { t: number; total: bigint; debt: bigint }[] = [];
   for (const r of rows) {
-    const m = byTime.get(r.time_ms) ?? new Map<string, bigint>();
-    m.set(r.key, BigInt(r.value));
-    byTime.set(r.time_ms, m);
+    cur.set(r.key, BigInt(r.value));
+    if (![...balanceKeys, debtKey].every((k) => cur.has(k))) continue;
+    points.push({
+      t: Number(r.time_ms),
+      total: balanceKeys.reduce((acc, k) => acc + (cur.get(k) ?? 0n), 0n),
+      debt: cur.get(debtKey) ?? 0n,
+    });
   }
-  const points = [...byTime.entries()]
-    .map(([t, m]) => ({
-      t: Number(t),
-      total: balanceKeys.reduce((acc, k) => acc + (m.get(k) ?? 0n), 0n),
-      debt: m.get(debtKey) ?? 0n,
-      complete: balanceKeys.every((k) => m.has(k)),
-    }))
-    .filter((pt) => pt.complete);
   const last = points.at(-1);
   if (!last) return null;
+  // Only intervals where the contract was funded and debt-free count, so a halt does not dilute the rate.
   let spent = 0n;
+  let activeMs = 0;
   for (let i = 1; i < points.length; i++) {
     const prev = points[i - 1] as (typeof points)[number];
-    const cur = points[i] as (typeof points)[number];
-    if (cur.total < prev.total) spent += prev.total - cur.total;
+    const next = points[i] as (typeof points)[number];
+    if (prev.debt > 0n || next.debt > 0n) continue;
+    activeMs += next.t - prev.t;
+    if (next.total < prev.total) spent += prev.total - next.total;
   }
-  const spanMs = last.t - (points[0]?.t ?? last.t);
-  const burnPerDayWei = spanMs >= 3_600_000 ? (spent * 86_400_000n) / BigInt(spanMs) : null;
+  const burnPerDayWei = activeMs >= 900_000 ? (spent * 86_400_000n) / BigInt(activeMs) : null;
   return { balanceWei: last.total, debtWei: last.debt, burnPerDayWei };
 }
