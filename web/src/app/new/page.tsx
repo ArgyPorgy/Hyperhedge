@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  DEFAULT_HEDGER_PARAMS,
   PARAM_BOUNDS,
   assetLive,
   chainName,
@@ -10,28 +9,22 @@ import {
   shortHex,
   strategyId,
 } from "@hyperhedge/shared";
-import {
-  erc20Abi,
-  hedgerFactoryAbi,
-  positionManagerAbi,
-  strategyVaultAbi,
-} from "@hyperhedge/shared/abis";
+import { positionManagerAbi } from "@hyperhedge/shared/abis";
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
-import { type Address, type Hex, maxUint256, parseUnits } from "viem";
-import { useAccount, usePublicClient, useSwitchChain, useWriteContract } from "wagmi";
+import { type Address, type Hex, parseUnits } from "viem";
+import { useAccount, usePublicClient } from "wagmi";
+import { CreateStrategyPanel } from "@/components/new/create-strategy-panel";
 import { LivePrice } from "@/components/new/live-price";
 import { PoolPicker } from "@/components/new/pool-picker";
 import { PositionStep } from "@/components/new/position-picker";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Field, Input, Slider, Toggle } from "@/components/ui/field";
-import { CopyText, HashChip } from "@/components/ui/hash-chip";
+import { CopyText } from "@/components/ui/hash-chip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Row } from "@/components/ui/stat";
-import { Banner, Empty } from "@/components/ui/states";
+import { Banner } from "@/components/ui/states";
 import { cn } from "@/lib/cn";
 import { ASSETS, CFG } from "@/lib/env";
 import { assetById, classifyHedge } from "@/lib/pools";
@@ -39,14 +32,6 @@ import { usePoolPrice } from "@/lib/use-pool-price";
 import { useWizardState } from "@/lib/use-wizard-state";
 
 const STEPS = ["Pool", "Position", "Hedge", "Margin", "Review"] as const;
-
-type TxStep = {
-  id: string;
-  chainId: number;
-  chain: string;
-  label: string;
-  run: () => Promise<Hex>;
-};
 
 export default function NewStrategyPage() {
   return (
@@ -64,16 +49,10 @@ export default function NewStrategyPage() {
 }
 
 function NewStrategyWizard() {
-  const router = useRouter();
-  const { address, isConnected, chainId } = useAccount();
-  const { switchChainAsync } = useSwitchChain();
-  const write = useWriteContract();
+  const { address, isConnected } = useAccount();
   const originClient = usePublicClient({ chainId: CFG.originChainId });
   const { state, patch, tokenIdBn } = useWizardState();
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [txError, setTxError] = useState<string | null>(null);
-  const [txBusy, setTxBusy] = useState<string | null>(null);
-  const [done, setDone] = useState<Partial<Record<string, Hex>>>({});
 
   const step = state.step;
   const live = usePoolPrice(state.pool ?? undefined);
@@ -167,9 +146,7 @@ function NewStrategyWizard() {
           e.tokenId = `${hedge.assetId} is launching — vault address not set yet.`;
         } else if (hedge.kind !== "hedgeable") {
           e.tokenId =
-            hedge.kind === "no_perp"
-              ? "No Hyperliquid perp for this pair."
-              : hedge.reason;
+            hedge.kind === "no_perp" ? "No Hyperliquid perp for this pair." : hedge.reason;
         } else {
           if (hedge.assetId !== state.assetId) patch({ assetId: hedge.assetId });
           if (state.pool && fee !== state.fee) patch({ fee });
@@ -198,135 +175,6 @@ function NewStrategyWizard() {
     }
     setErrors(e);
     return Object.keys(e).length === 0;
-  }
-
-  async function ensureChain(target: number) {
-    if (chainId !== target) await switchChainAsync({ chainId: target });
-  }
-
-  const txSteps: TxStep[] = useMemo(() => {
-    if (!address || tokenIdBn == null || bandSz == null || marginRaw == null || !usdc) return [];
-    const hedgeParams = {
-      hedgeBps: state.hedgeBps,
-      bandSz,
-      cooldown: state.cooldown,
-      maxSlipBps: state.maxSlipBps,
-      maxLevX100: state.maxLevX100,
-      closeOnPause: state.closeOnPause,
-    };
-    const hedgerParams = {
-      ...DEFAULT_HEDGER_PARAMS,
-      maxLevX100: state.maxLevX100,
-      maxSlipBps: state.maxSlipBps,
-    };
-    return [
-      {
-        id: "approve-nft",
-        chainId: CFG.originChainId,
-        chain: originLabel,
-        label: "Approve position NFT",
-        run: async () => {
-          await ensureChain(CFG.originChainId);
-          return write.writeContractAsync({
-            address: CFG.npm,
-            abi: positionManagerAbi,
-            functionName: "approve",
-            args: [asset.vault, tokenIdBn],
-            chainId: CFG.originChainId,
-          });
-        },
-      },
-      {
-        id: "register",
-        chainId: CFG.originChainId,
-        chain: originLabel,
-        label: "Register strategy",
-        run: async () => {
-          await ensureChain(CFG.originChainId);
-          return write.writeContractAsync({
-            address: asset.vault,
-            abi: strategyVaultAbi,
-            functionName: "register",
-            args: [tokenIdBn, hedgeParams],
-            chainId: CFG.originChainId,
-          });
-        },
-      },
-      {
-        id: "approve-usdc",
-        chainId: CFG.destChainId,
-        chain: destLabel,
-        label: "Approve USDC",
-        run: async () => {
-          await ensureChain(CFG.destChainId);
-          return write.writeContractAsync({
-            address: usdc,
-            abi: erc20Abi,
-            functionName: "approve",
-            args: [asset.hedgerFactory, maxUint256],
-            chainId: CFG.destChainId,
-          });
-        },
-      },
-      {
-        id: "create-hedger",
-        chainId: CFG.destChainId,
-        chain: destLabel,
-        label: "Create Hedger + margin",
-        run: async () => {
-          await ensureChain(CFG.destChainId);
-          return write.writeContractAsync({
-            address: asset.hedgerFactory,
-            abi: hedgerFactoryAbi,
-            functionName: "create",
-            args: [
-              {
-                originChainId: BigInt(CFG.originChainId),
-                vault: asset.vault,
-                tokenId: tokenIdBn,
-                owner: address,
-              },
-              marginRaw,
-              hedgerParams,
-            ],
-            chainId: CFG.destChainId,
-          });
-        },
-      },
-    ];
-  }, [
-    address,
-    tokenIdBn,
-    bandSz,
-    marginRaw,
-    usdc,
-    asset.vault,
-    asset.hedgerFactory,
-    state.hedgeBps,
-    state.cooldown,
-    state.maxSlipBps,
-    state.maxLevX100,
-    state.closeOnPause,
-    originLabel,
-    destLabel,
-  ]);
-
-  async function runStep(s: TxStep) {
-    setTxError(null);
-    setTxBusy(s.id);
-    try {
-      if (!vaultOk || !factoryOk) {
-        throw new Error("Contracts not deployed. Owner must deploy vault and HedgerFactory first.");
-      }
-      const hash = await s.run();
-      setDone((d) => ({ ...d, [s.id]: hash }));
-      if (s.id === "create-hedger" && id) router.push(`/s/${id}`);
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : "Transaction failed.";
-      setTxError(/user rejected|denied/i.test(msg) ? "Transaction rejected in wallet." : msg);
-    } finally {
-      setTxBusy(null);
-    }
   }
 
   return (
@@ -406,7 +254,12 @@ function NewStrategyWizard() {
                 slipBps: state.slipBps,
               }}
               onMode={(positionMode) => patch({ positionMode })}
-              onSelectTokenId={(tokenId) => patch({ tokenId, positionMode: state.positionMode === "mint" ? "pick" : state.positionMode })}
+              onSelectTokenId={(tokenId) =>
+                patch({
+                  tokenId,
+                  positionMode: state.positionMode === "mint" ? "pick" : state.positionMode,
+                })
+              }
               onMintChange={(p) => patch(p)}
               onMinted={(tokenId) => patch({ tokenId, positionMode: "pick" })}
               error={errors.tokenId}
@@ -513,7 +366,8 @@ function NewStrategyWizard() {
               value={id ? <CopyText value={id} display={shortHex(id, 6, 4)} className="text-sm" /> : "—"}
             />
             <p className="text-sm text-text-3">
-              Margin is deposited on {destLabel} into the Hedger via the factory. Cap is $50 for the hackathon.
+              Margin is deposited on {destLabel} into the Hedger via the factory create call. Cap is $50 for the
+              hackathon. Create Hedger runs before Base register so HyperCore is ready for the first hedge.
             </p>
           </div>
         </Card>
@@ -521,7 +375,7 @@ function NewStrategyWizard() {
 
       {step === 4 ? (
         <Card>
-          <CardHeader title="Review" />
+          <CardHeader title="Review" meta={isConnected ? originLabel : undefined} />
           <div className="flex flex-col gap-4 px-5 py-5">
             <div className="rounded-control border border-border bg-surface-2 px-4 py-3">
               <Row label="Pool" value={state.pool ? shortHex(state.pool, 6, 4) : "—"} />
@@ -538,6 +392,7 @@ function NewStrategyWizard() {
                 }
               />
               <Row label="Token id" value={state.tokenId || "—"} />
+              <Row label="Asset" value={asset.label} />
               <Row label="Ratio" value={`${(state.hedgeBps / 100).toFixed(0)}%`} />
               <Row label="Band" value={`${state.bandEth} ETH`} />
               <Row label="Margin" value={`${state.marginUsdc} USDC`} />
@@ -546,42 +401,28 @@ function NewStrategyWizard() {
                 value={id ? <CopyText value={id} display={shortHex(id, 6, 4)} className="text-xs" /> : "—"}
               />
             </div>
-            {txError ? <Banner tone="negative">{txError}</Banner> : null}
-            {!isConnected ? (
-              <Empty title="Connect a wallet to submit." className="py-8" />
+
+            {tokenIdBn != null && bandSz != null && marginRaw != null ? (
+              <CreateStrategyPanel
+                asset={asset}
+                tokenId={tokenIdBn}
+                marginRaw={marginRaw}
+                hedge={{
+                  hedgeBps: state.hedgeBps,
+                  bandSz,
+                  cooldown: state.cooldown,
+                  maxSlipBps: state.maxSlipBps,
+                  maxLevX100: state.maxLevX100,
+                  closeOnPause: state.closeOnPause,
+                }}
+                strategyIdHex={(id as Hex | null) ?? null}
+                hedger={hedger}
+                vaultOk={vaultOk}
+                factoryOk={factoryOk}
+              />
             ) : (
-              <ul className="divide-y divide-border rounded-control border border-border">
-                {txSteps.map((s) => {
-                  const hash = done[s.id];
-                  return (
-                    <li
-                      key={s.id}
-                      className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="flex min-w-0 flex-col gap-1">
-                        <span className="text-sm text-text">{s.label}</span>
-                        {hash ? <HashChip chainId={s.chainId} hash={hash} /> : null}
-                      </div>
-                      <Button
-                        size="sm"
-                        variant={hash ? "ghost" : "primary"}
-                        chain={s.chain}
-                        className="w-full sm:w-auto"
-                        disabled={!!txBusy || !!hash || !vaultOk || !factoryOk}
-                        onClick={() => runStep(s)}
-                      >
-                        {txBusy === s.id ? "Submitting" : hash ? "Done" : "Send"}
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
+              <Banner tone="warning">Complete earlier steps to enable Create strategy.</Banner>
             )}
-            {id && done["create-hedger"] ? (
-              <Button asChild variant="primary">
-                <Link href={`/s/${id}`}>Open strategy</Link>
-              </Button>
-            ) : null}
           </div>
         </Card>
       ) : null}

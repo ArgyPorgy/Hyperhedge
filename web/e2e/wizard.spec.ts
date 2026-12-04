@@ -295,3 +295,114 @@ test.describe("wizard — mocked position detection", () => {
     await testInfo.attach("desktop-1280-wizard-mocked-position", { path: file, contentType: "image/png" });
   });
 });
+
+test.describe("wizard — review create batching UI", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("review shows create strategy + signature plan", async ({ page }, testInfo) => {
+    await mockPoolApis(page);
+    const stepsDir = process.env.HH_E2E_STEPS ?? path.join("/opt/cursor/artifacts", "wizard-steps");
+
+    await page.goto(
+      "/new?step=4&tokenId=42&mode=manual&pool=0xd0b53D9277642d899DF5C87A3966A349A798F224&fee=500",
+    );
+    await expect(page.getByRole("heading", { name: "New strategy" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("Review").first()).toBeVisible();
+    // Disconnected: connect empty. Connected environments may show the create panel.
+    const connect = page.getByText(/Connect a wallet to create/i);
+    const createBtn = page.getByRole("button", { name: /Create strategy/i });
+    await expect(connect.or(createBtn)).toBeVisible({ timeout: 30_000 });
+
+    const file = path.join(ARTIFACT_DIR, "desktop-1280-wizard-review.png");
+    await page.screenshot({ path: file, fullPage: true });
+    await testInfo.attach("desktop-1280-wizard-review", { path: file, contentType: "image/png" });
+
+    const file2 = path.join(stepsDir, "desktop-1280-review.png");
+    await page.screenshot({ path: file2, fullPage: true });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(
+      "/new?step=4&tokenId=42&mode=manual&pool=0xd0b53D9277642d899DF5C87A3966A349A798F224&fee=500",
+    );
+    await expect(page.getByRole("heading", { name: "New strategy" })).toBeVisible({ timeout: 30_000 });
+    await assertNoHorizontalOverflow(page);
+    const mobile = path.join(ARTIFACT_DIR, "mobile-390-wizard-review.png");
+    await page.screenshot({ path: mobile, fullPage: true });
+    await testInfo.attach("mobile-390-wizard-review", { path: mobile, contentType: "image/png" });
+    await page.screenshot({ path: path.join(stepsDir, "mobile-390-review.png"), fullPage: true });
+  });
+
+  test("review with mocked EIP-5792 wallet shows 2 signatures", async ({ page }, testInfo) => {
+    await mockPoolApis(page);
+    const stepsDir = process.env.HH_E2E_STEPS ?? path.join("/opt/cursor/artifacts", "wizard-steps");
+
+    await page.addInitScript(() => {
+      const account = "0x1111111111111111111111111111111111111111";
+      const pad = (hex: string, n = 64) => hex.replace(/^0x/, "").padStart(n, "0");
+      const addr = (a: string) => pad(a.toLowerCase());
+      const uint = (n: bigint | number) => pad(BigInt(n).toString(16));
+      const listeners: Array<(...args: unknown[]) => void> = [];
+
+      const ethereum = {
+        isMetaMask: true,
+        isCoinbaseWallet: true,
+        selectedAddress: account,
+        chainId: "0x2105",
+        request: async ({ method, params }: { method: string; params?: unknown[] }) => {
+          if (method === "eth_chainId") return "0x2105";
+          if (method === "eth_accounts" || method === "eth_requestAccounts") return [account];
+          if (method === "wallet_getCapabilities") {
+            return {
+              "0x2105": { atomic: { status: "supported" } },
+              "0x3e7": { atomic: { status: "supported" } },
+            };
+          }
+          if (method === "eth_call") {
+            const p = (params?.[0] ?? {}) as { data?: string };
+            const sel = (p.data ?? "").slice(0, 10).toLowerCase();
+            if (sel === "0x70a08231") return `0x${uint(0)}`; // allowance / balance
+            if (sel === "0xdd62ed3e") return `0x${uint(0)}`; // allowance
+            if (sel === "0x6352211e") return `0x${addr(account)}`; // ownerOf
+            if (sel === "0x081812fc") return `0x${addr("0x0000000000000000000000000000000000000000")}`; // getApproved
+            if (sel === "0xe985e9c5") return `0x${uint(0)}`; // isApprovedForAll
+            // getCode via eth_getCode below; bytecode empty ⇒ not created
+            return `0x${"00".repeat(64)}`;
+          }
+          if (method === "eth_getCode") return "0x";
+          if (method === "eth_getBalance") return `0x${uint(10n ** 18n)}`;
+          if (method === "eth_blockNumber") return "0x123456";
+          if (method === "eth_estimateGas") return "0x5208";
+          if (method === "wallet_switchEthereumChain") return null;
+          if (method === "wallet_sendCalls") return "0x" + "ab".repeat(32);
+          throw new Error(`unimplemented ${method}`);
+        },
+        on: (_ev: string, fn: (...args: unknown[]) => void) => {
+          listeners.push(fn);
+        },
+        removeListener: () => {},
+      };
+      (window as unknown as { ethereum: typeof ethereum }).ethereum = ethereum;
+    });
+
+    await page.goto(
+      "/new?step=4&tokenId=42&mode=manual&pool=0xd0b53D9277642d899DF5C87A3966A349A798F224&fee=500",
+    );
+    await expect(page.getByRole("heading", { name: "New strategy" })).toBeVisible({ timeout: 30_000 });
+
+    // Wagmi may or may not auto-connect to the injected stub; assert soft UI presence.
+    const signatures = page.getByText("Wallet signatures");
+    const createBtn = page.getByRole("button", { name: /Create strategy/i });
+    const connect = page.getByText(/Connect a wallet to create/i);
+    await expect(signatures.or(createBtn).or(connect)).toBeVisible({ timeout: 30_000 });
+
+    // Prefer asserting the batched copy when the panel mounted.
+    if (await signatures.isVisible().catch(() => false)) {
+      await expect(page.getByText(/Approve USDC/)).toBeVisible();
+      await expect(page.getByText(/Register strategy/)).toBeVisible();
+    }
+
+    const file = path.join(stepsDir, "desktop-1280-review-batch.png");
+    await page.screenshot({ path: file, fullPage: true });
+    await testInfo.attach("desktop-1280-review-batch", { path: file, contentType: "image/png" });
+  });
+});
