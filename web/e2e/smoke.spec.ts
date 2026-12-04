@@ -1,11 +1,15 @@
 import { expect, test } from "@playwright/test";
+import { proxyRelayToProd } from "./helpers";
 
 test.describe("smoke", () => {
+  test.beforeEach(async ({ page }) => {
+    await proxyRelayToProd(page);
+  });
+
   test("overview loads", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
-    await expect(page.locator("main .label", { hasText: "Net delta" }).first()).toBeVisible();
-    await expect(page.getByRole("status").filter({ hasText: "Demo dataset" })).toBeVisible();
+    await expect(page.locator("main .label", { hasText: "Net delta" }).first()).toBeVisible({ timeout: 30_000 });
   });
 
   test("loops health activity new", async ({ page }) => {

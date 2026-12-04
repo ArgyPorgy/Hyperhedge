@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import path from "node:path";
+import { proxyRelayToProd } from "./helpers";
 
 const PAGES = [
   { path: "/", name: "overview", heading: "Overview" },
@@ -31,6 +32,10 @@ async function openDemoStrategy(page: Page) {
 
 test.describe("responsive — mobile 390x844", () => {
   test.use({ viewport: { width: 390, height: 844 } });
+
+  test.beforeEach(async ({ page }) => {
+    await proxyRelayToProd(page);
+  });
 
   for (const p of PAGES) {
     test(`${p.name} no horizontal overflow + screenshot`, async ({ page }, testInfo) => {
@@ -66,6 +71,10 @@ test.describe("responsive — mobile 390x844", () => {
 
 test.describe("responsive — desktop 1280x800", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
+
+  test.beforeEach(async ({ page }) => {
+    await proxyRelayToProd(page);
+  });
 
   for (const p of PAGES) {
     test(`${p.name} screenshot`, async ({ page }, testInfo) => {

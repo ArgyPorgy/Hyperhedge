@@ -46,7 +46,7 @@ export function StrategiesTable({ strategies }: { strategies: ApiStrategy[] }) {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="num truncate text-sm text-text">{shortHex(s.id, 8, 6)}</div>
-                    <div className="truncate text-xs text-text-3">WETH/USDC 0.05% · #{s.tokenId}</div>
+                    <div className="truncate text-xs text-text-3">WETH/USDC · #{s.tokenId}</div>
                   </div>
                   <Pill tone={badge.tone}>{badge.label}</Pill>
                 </div>
@@ -135,7 +135,7 @@ export function StrategiesTable({ strategies }: { strategies: ApiStrategy[] }) {
                   >
                     <span className="flex min-w-0 flex-col">
                       <span className="num truncate text-sm text-text">{shortHex(s.id, 8, 6)}</span>
-                      <span className="truncate text-xs text-text-3">WETH/USDC 0.05% · #{s.tokenId}</span>
+                      <span className="truncate text-xs text-text-3">WETH/USDC · #{s.tokenId}</span>
                     </span>
                     <span>
                       <Pill tone={badge.tone}>{badge.label}</Pill>

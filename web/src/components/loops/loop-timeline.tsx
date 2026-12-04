@@ -20,7 +20,7 @@ export function LoopHeader({ showStrategy }: { showStrategy?: boolean }) {
     <div className={cn(LOOP_GRID, "hidden h-9 border-b border-border px-5 text-xs text-text-3 md:grid")}>
       <span>Seq</span>
       <span>Trigger</span>
-      <span>Pool px</span>
+      <span title="Pool price at this loop">At loop</span>
       <span>{showStrategy ? "Strategy · " : ""}Origin · Reactive · Callback · Fill</span>
       <span className="hidden xl:block">Legs</span>
       <span className="text-right">Total</span>

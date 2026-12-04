@@ -1,4 +1,5 @@
 export * from "./api";
+export * from "./assets";
 export * from "./chains";
 export * from "./constants";
 export * from "./delta";

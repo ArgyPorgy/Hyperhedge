@@ -5,6 +5,7 @@ import { ArrowRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useAccount } from "wagmi";
+import { LivePrice } from "@/components/new/live-price";
 import { LoopTimeline } from "@/components/loops/loop-timeline";
 import { StrategiesTable } from "@/components/overview/strategies-table";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,8 @@ import { SkeletonRows } from "@/components/ui/skeleton";
 import { Stat } from "@/components/ui/stat";
 import { Empty, ErrorState } from "@/components/ui/states";
 import { useOverview, useStrategies } from "@/lib/api";
+import { CFG } from "@/lib/env";
+import { usePoolPrice } from "@/lib/use-pool-price";
 
 const signed = (v: number | null | undefined) => fmtUsd(v, { sign: true });
 const tone = (v: number | null | undefined) => (v == null || v === 0 ? undefined : v > 0 ? "positive" : "negative");
@@ -24,6 +27,7 @@ export default function OverviewPage() {
   const owner = scope === "mine" ? address : undefined;
   const overview = useOverview();
   const strategies = useStrategies(owner);
+  const live = usePoolPrice(CFG.pool);
   const o = overview.data;
   const loading = overview.isPending;
   const hedgePnl = o ? o.pnl24h.hedgeRealizedUsd + o.pnl24h.hedgeUnrealizedUsd - o.pnl24h.tradingFeesUsd : null;
@@ -34,11 +38,16 @@ export default function OverviewPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-lg font-semibold">Overview</h1>
-        {o?.priceUsd != null ? (
-          <span className="num text-sm text-text-2">
-            ETH <span className="text-text">{fmtUsd(o.priceUsd)}</span>
-          </span>
-        ) : null}
+        <span className="flex items-center gap-2 text-sm text-text-2">
+          ETH
+          <LivePrice
+            data={live.data}
+            isLoading={live.isPending}
+            isError={live.isError}
+            onRetry={() => live.refetch()}
+            size="sm"
+          />
+        </span>
       </div>
 
       {overview.isError && !o ? (

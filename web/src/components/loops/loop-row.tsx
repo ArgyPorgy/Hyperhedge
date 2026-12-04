@@ -173,9 +173,9 @@ function LoopDetail({ loop }: { loop: ApiLoop }) {
       </div>
       <div>
         <h3 className="label mb-1">Price</h3>
-        <Cell label="Pool" value={px != null ? fmtUsd(px) : "—"} />
+        <Cell label="At loop" value={px != null ? fmtUsd(px) : "—"} />
         <Cell label="Oracle" value={loop.oraclePx != null ? fmtUsd(loop.oraclePx) : "—"} />
-        <Cell label="Oracle − pool" value={divergence != null ? `${divergence.toFixed(1)} bps` : "—"} />
+        <Cell label="Oracle − at loop" value={divergence != null ? `${divergence.toFixed(1)} bps` : "—"} />
         <Cell label="Order status" value={loop.orderStatus ?? (loop.fillSz != null ? "filled" : "—")} />
       </div>
       <div>

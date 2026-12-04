@@ -2,7 +2,9 @@
 
 import { fmtEth, fmtUsd, shortHex } from "@hyperhedge/shared";
 import { use, useMemo, useState } from "react";
+import type { Address } from "viem";
 import { PriceChart } from "@/components/charts/price";
+import { LivePrice } from "@/components/new/live-price";
 import { LoopTimeline } from "@/components/loops/loop-timeline";
 import { DeltaGauge } from "@/components/strategy/delta-gauge";
 import { HedgePanel } from "@/components/strategy/hedge-panel";
@@ -17,6 +19,7 @@ import { Empty, ErrorState } from "@/components/ui/states";
 import { CopyText, HashChip } from "@/components/ui/hash-chip";
 import { useLoops, useSeries, useStrategy } from "@/lib/api";
 import { ApiError } from "@/lib/api";
+import { usePoolPrice } from "@/lib/use-pool-price";
 
 const WINDOWS = [
   { value: "1h", label: "1h" },
@@ -31,6 +34,7 @@ export default function StrategyPage({ params }: { params: Promise<{ id: string 
   const series = useSeries(id, window);
   const loopsQ = useLoops({ strategy: id, limit: 40 });
   const loops = useMemo(() => loopsQ.data?.pages.flatMap((p) => p.items) ?? [], [loopsQ.data]);
+  const live = usePoolPrice((strategy.data?.pool as Address | undefined) ?? undefined);
 
   if (strategy.isPending) {
     return (
@@ -63,7 +67,8 @@ export default function StrategyPage({ params }: { params: Promise<{ id: string 
   const badge = strategyBadge(s);
   const fees0 = Number(s.fees.amount0) / 1e18;
   const fees1 = Number(s.fees.amount1) / 1e6;
-  const feeUsd = s.delta.priceUsd != null ? fees0 * s.delta.priceUsd + fees1 : null;
+  const livePx = live.data?.priceUsd ?? s.delta.priceUsd;
+  const feeUsd = livePx != null ? fees0 * livePx + fees1 : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -79,9 +84,16 @@ export default function StrategyPage({ params }: { params: Promise<{ id: string 
             {s.guardianLocked ? <Pill tone="warning">Guardian</Pill> : null}
           </div>
           <p className="text-sm text-text-2">
-            WETH/USDC 0.05% · #{s.tokenId} · Owner{" "}
+            WETH/USDC · #{s.tokenId} · Owner{" "}
             <CopyText value={s.owner} display={shortHex(s.owner, 6, 4)} className="inline text-sm" />
           </p>
+          <LivePrice
+            data={live.data}
+            isLoading={live.isPending}
+            isError={live.isError}
+            onRetry={() => live.refetch()}
+            size="sm"
+          />
         </div>
         <Segmented label="Window" value={window} onChange={setWindow} options={[...WINDOWS]} />
       </div>
@@ -115,7 +127,15 @@ export default function StrategyPage({ params }: { params: Promise<{ id: string 
       <Card>
         <CardHeader
           title="Price"
-          meta={s.delta.priceUsd != null ? fmtUsd(s.delta.priceUsd) : undefined}
+          meta={
+            <LivePrice
+              data={live.data}
+              isLoading={live.isPending}
+              isError={live.isError}
+              onRetry={() => live.refetch()}
+              size="sm"
+            />
+          }
         />
         <div className="min-w-0 px-4 pb-4 sm:px-5 sm:pb-5">
           {series.isPending ? (
